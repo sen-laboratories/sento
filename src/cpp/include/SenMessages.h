@@ -223,6 +223,8 @@ inline constexpr char kIndicesRepaired[]  = "SEN:indicesRepaired";
 inline constexpr char kAttributesRewritten[] = "SEN:attributesRewritten";
 /** (int32) the references to files that do not exist any more that Check & Repair removed: in the answer to kRepairIndices */
 inline constexpr char kDanglingRemoved[]  = "SEN:danglingRemoved";
+/** (int32) the copies that shared a SEN:ID with an older file and were made new objects by Check & Repair: in the answer to kRepairIndices */
+inline constexpr char kDuplicatesResolved[] = "SEN:duplicatesResolved";
 /** bool: also return the properties of relations */
 inline constexpr char kWithProperties[] = "SEN:withProperties";
 /** bool: also return the configuration of relations */
