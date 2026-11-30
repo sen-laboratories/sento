@@ -208,6 +208,13 @@ classification by an association (`RelationSticky.cpp`). A relation that is adde
 of the ontologies and not for the associations themselves), so that relations can be filtered by context later. The user sets the attribute with Shift+click in the Deskbar menu (the Deskbar view tells the server how the key was held, `sen::key::kShift`, since the menu item
 only sends its message). Contexts are handled alike (the menu clears the attribute of the other contexts when one is chosen or locked; the default one never sticks).
 
+**Relation views.** Akita shows the relations of a file as folders of placeholder files below `<system temp>/sen`: `<SEN:ID of the source>/<menu path>/relation/<relation>/<target>`. The menu path is what the user
+chose, with `_` for `/` (`all`, `all_Places`, the relation type, for a self relation the chosen item after it; a file without a `SEN:ID` is anchored by `i<device>_<inode>`, a selection of several files by
+`common_<hash of their ids>`), so the same view of the same file is always the same folder: opening it again replaces it (`TrackerSenRelations::ViewId()` and `ClearView()`; `RelationFolders::Forget()` first, or deleting a
+placeholder would remove its relation) and the temp folder does not fill with copies. A placeholder carries the type, `META:TYPE`, icon and properties of the file it stands for, so a query by type or date finds it as if it
+were that file, and it does not go away when that file is thrown away. `sen::views::IsInRelationViews()` (`SenRelationViews.h`) is the one rule for "is only a picture": `sen::lookup::EntryForId()`, `sen::QueryAllVolumes()`, the
+Deskbar menu and the plugins that look for entities (Paperboy, the place enricher, the spatial and temporal navigators, the calendar store) leave such files out.
+
 **Deleting and the Trash.** A file that is moved to the Trash keeps its relations, just like it keeps its attributes: Akita asks nothing and the server is not told. They come back with it when it is restored, and go
 when it is deleted for good (the Trash is emptied, or a delete on the spot). In between, a file in the Trash is **as good as gone** for everything that looks at relations: `sen::trash::IsInTrash()` (`SenTrash.h`) is the one rule;
 `sen::lookup::EntryForId()`, `sen::QueryAllVolumes()` and `RelationHandler::QueryForUniqueSenId()` leave files in the Trash out (each has an `includeTrash` argument for what must reach them anyway: removing references, the

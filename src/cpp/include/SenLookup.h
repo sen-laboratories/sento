@@ -20,6 +20,7 @@
 
 #include "SenAttributes.h"
 #include "SenIdList.h"
+#include "SenRelationViews.h"
 #include "SenTrash.h"
 
 /**
@@ -63,6 +64,7 @@ TargetIds(BNode& node, std::vector<std::string>* ids, const char* base = attr::k
  *
  * A file in the Trash does not count (it is as good as gone until it is restored, see SenTrash.h): the id of a file that was thrown away is not found, so the
  * relations to it lead nowhere, and are there again when it is restored. @p includeTrash finds it anyway (a file in the Trash is taken if there is no other).
+ * The placeholders of the relation views of Akita are never taken (SenRelationViews.h).
  */
 inline status_t
 EntryForId(const std::string& id, entry_ref* ref, bool includeTrash = false)
@@ -82,6 +84,8 @@ EntryForId(const std::string& id, entry_ref* ref, bool includeTrash = false)
 			continue;
 		entry_ref found;
 		while (query.GetNextRef(&found) == B_OK) {
+			if (views::IsInRelationViews(found))
+				continue;
 			if (!trash::IsInTrash(found)) {
 				*ref = found;
 				return B_OK;
