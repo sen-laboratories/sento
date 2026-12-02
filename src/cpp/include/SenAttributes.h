@@ -86,6 +86,9 @@ inline constexpr char kAttrInfoIsList[] = "SEN:is_list";
 /** string, field of the attribute info of a MIME type, one entry per attribute: the ONE character that separates the values of a list (";"), empty for an
  *  attribute that is no list. The values can be put in quotes to hold the separator itself. */
 inline constexpr char kAttrInfoListSeparator[] = "SEN:list_separator";
+/** string, field of the attribute info of a MIME type, one entry per attribute: what the attribute is, in a sentence for the user (the description of its slot in the
+ *  schema); programs show it as the help of a field. Empty if there is none. */
+inline constexpr char kAttrInfoDescription[] = "SEN:description";
 /** bool, property of a relation: it cannot be changed or removed by users (the relations of the ontologies to their types) */
 inline constexpr char kRelationReadOnly[] = "SEN:REL:readonly";
 inline constexpr size_t kRelationPrefixLength = sizeof(kRelationPrefix) - 1;
