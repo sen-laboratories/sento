@@ -106,3 +106,11 @@ stack. The Debugger that wrote it crashed itself in a worker thread (invalid opc
 that crashed (its executable was replaced while it ran, a mistake of the test) got the same short report, and `Debugger --save-report --team N` stayed behind after the team was gone, until it was
 killed. Not reproduced on purpose; what makes WebPositive crash is not known (the report has nothing). **SEN:** Shoji opens a link once per double click (no second invocation that could start
 the browser twice); for a frozen program take the stack with `gdb` or the Debugger's `sc` by hand before killing it. Not reported upstream (see the notes on contributions).
+
+## 9. `SetHighUIColor()` with a link colour can draw black
+
+hrev60550, 2026-12-03. Shoji's link labels set their colour with `SetHighUIColor(B_LINK_TEXT_COLOR)` in `Draw()`. They came out black (the panel text colour), turned blue only after the mouse had
+been over them, and went black again where a part of them was drawn again (another window over it). `ui_color(B_LINK_TEXT_COLOR)` in the same session is blue (51,102,187). Likely cause, from the
+sources: the client's `ui_color()` replaces a colour that the appearance settings never stored (`B_TRANSPARENT_COLOR` in the shared table) with Haiku's default, while the app_server, which
+resolves a `SetHighUIColor()` itself (`ServerWindow`, `AS_VIEW_SET_HIGH_UI_COLOR` -> `DesktopSettings::UIColor()`), takes the table as it is. **Workaround:** `SetHighColor(ui_color(...))` (the
+colour is looked up in the program); the labels are blue at once since. Not reported upstream (see the notes on contributions).
