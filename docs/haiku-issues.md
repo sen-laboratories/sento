@@ -98,3 +98,11 @@ syslog had `bfs: inode N is already deleted!`, `IndexIteratorGetEntry:199: Bad d
 the first such entry, so everything behind it is lost without a clear error; the chunk indices (`SEN:TO:7`) were damaged, too. `checkfs` does not repair the indices. **Workaround:** remove the
 index, create it again and write the attribute of the files again: `rmindex -d <volume> <attr>`, `mkindex -d <volume> -t string <attr>`, `reindex -r <attr> <folder>` (the options are `-d` and `-r`,
 not `-p`). SEN does it with *Check & Repair* (`sen repair`); a loop over a query skips an entry that cannot be read (`sen::ReadQuery`). Not reported upstream (see the notes on contributions).
+
+## 8. Debugger writes no stack into a crash report, and crashes or hangs while it tries
+
+hrev60531, 2026-12-03. WebPositive crashed in its window thread (segment violation) after a link was opened from Shoji; the report on the Desktop names the threads and the faulting one, but has no
+stack. The Debugger that wrote it crashed itself in a worker thread (invalid opcode in `libbe.so`, below `Worker::_WorkerLoop()`) and left a second report. The same day a Tracker build (Akita)
+that crashed (its executable was replaced while it ran, a mistake of the test) got the same short report, and `Debugger --save-report --team N` stayed behind after the team was gone, until it was
+killed. Not reproduced on purpose; what makes WebPositive crash is not known (the report has nothing). **SEN:** Shoji opens a link once per double click (no second invocation that could start
+the browser twice); for a frozen program take the stack with `gdb` or the Debugger's `sc` by hand before killing it. Not reported upstream (see the notes on contributions).
