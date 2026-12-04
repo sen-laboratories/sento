@@ -208,10 +208,27 @@ classification by an association (`RelationSticky.cpp`). A relation that is adde
 of the ontologies and not for the associations themselves), so that relations can be filtered by context later. The user sets the attribute with Shift+click in the Deskbar menu (the Deskbar view tells the server how the key was held, `sen::key::kShift`, since the menu item
 only sends its message). Contexts are handled alike (the menu clears the attribute of the other contexts when one is chosen or locked; the default one never sticks).
 
-**Deleting.** The file manager asks before it deletes a file that lists targets in `SEN:TO` (`TrackerSenRelations::ConfirmDeletion`): since relations are bidirectional, that is every file that is part of a
-relation. It only says that the file has relations (a button, `ShowRelationsInTracker`, opens the folder of all its relations), and removes the relations of the file with `kRelationsRemoveAll` (both sides) if the user agrees; relations to targets that are gone are removed without a
-question, read-only relations (the ontologies') stay. Meta relations (`SEN:META`) are not asked about: they are one-way, the file that is classified holds them. A deleted classification entity
-therefore leaves associations behind in the files that had it (they point nowhere and are ignored).
+**Relation views.** Akita shows the relations of a file as folders of placeholder files below `<system temp>/sen`: `<SEN:ID of the source>/<menu path>/relation/<relation>/<target>`. The menu path is what the user
+chose, with `_` for `/` (`all`, `all_Places`, the relation type, for a self relation the chosen item after it; a file without a `SEN:ID` is anchored by `i<device>_<inode>`, a selection of several files by
+`common_<hash of their ids>`), so the same view of the same file is always the same folder: opening it again replaces it (`TrackerSenRelations::ViewId()` and `ClearView()`; `RelationFolders::Forget()` first, or deleting a
+placeholder would remove its relation) and the temp folder does not fill with copies. A placeholder carries the type, `META:TYPE`, icon and properties of the file it stands for, so a query by type or date finds it as if it
+were that file, and it does not go away when that file is thrown away. `sen::views::IsInRelationViews()` (`SenRelationViews.h`) is the one rule for "is only a picture": `sen::lookup::EntryForId()`, `sen::QueryAllVolumes()`, the
+Deskbar menu and the plugins that look for entities (Paperboy, the place enricher, the spatial and temporal navigators, the calendar store) leave such files out.
+
+**Deleting and the Trash.** A file that is moved to the Trash keeps its relations, just like it keeps its attributes: Akita asks nothing and the server is not told. They come back with it when it is restored, and go
+when it is deleted for good (the Trash is emptied, or a delete on the spot). In between, a file in the Trash is **as good as gone** for everything that looks at relations: `sen::trash::IsInTrash()` (`SenTrash.h`) is the one rule;
+`sen::lookup::EntryForId()`, `sen::QueryAllVolumes()` and `RelationHandler::QueryForUniqueSenId()` leave files in the Trash out (each has an `includeTrash` argument for what must reach them anyway: removing references, the
+check of the indices, the other side of a relation that is removed), so menus, the graph, the counts and the enrichers (Paperboy looks for a person or paper that is there, not a thrown away one) do not see them, and the
+relations to them lead nowhere until the file is restored. A clean-up of stale relations counts only what is gone for good.
+
+What is deleted for good goes through `FSRemoveEntry()` in the file manager (`FSUtils.cpp`: the one place that removes a file or an empty folder when the Trash is emptied, a delete on the spot, or a file is replaced by a copy). It reads the `SEN:ID`
+before the file is removed and, when that worked, tells the server `kRelationsRemoveReferences` (the id, and the entry that was deleted): the server removes every reference to the id from other files (`SEN:TO` and `SEN:META`:
+the opposite side of bidirectional relations, one-way relations such as an affiliation, the associations with a context, topic or label), unless another file has the same id (a copy that is kept). The message is asynchronous and
+not waited for; a server that is not running leaves the references behind, which **Check & Repair** finds (*references to deleted files*) and removes (it sends the same message for each id). A file without a `SEN:ID` costs one attribute read.
+
+The only question is asked for what is deleted **on the spot** (`TrackerSenRelations::ConfirmDeletion`: Shift+Delete, or a volume without a Trash): a file that still has relations to files that are there, or that other files refer to
+(a label, context or topic), is asked about once, with a button that shows the relations (`ShowRelationsInTracker`). Nothing is removed there any more: the relations go when the file is really deleted, so a user who cancels later loses nothing.
+The Default context may never be deleted (`CanDelete`). Moving a *relation file* out of a relation folder, into the Trash or anywhere, is still the gesture for removing that relation (see 3.4).
 
 ### 3.5 Entities
 
@@ -239,7 +256,10 @@ Names serve different purposes and are therefore written differently.
 
 Types: dates `B_TIME_TYPE`, counts `B_INT32_TYPE`, structured data a flattened `B_MESSAGE_TYPE`. Define attributes on the MIME type
 (`META:ATTR_INFO`, with translated public names) so Tracker shows them as columns; make an index per volume only for what is queried
-(`create-sen-indices.sh`). Only the **first** predicate of a query needs an index.
+(`create-sen-indices.sh`). Only the **first** predicate of a query needs an index. An index can be damaged by a crash or a forced stop (BFS keeps entries of deleted files and a
+query stops at the first one, or an attribute is missing from the index): read a query with `sen::ReadQuery()` (`QueryUtil.h`), which skips an entry that cannot be read instead of ending
+the list, never with a loop `while (query.GetNextRef(&ref) == B_OK)`. `sen::stats::CheckIndices()` finds a damaged index by comparing it with the files, `RepairIndices()` (the message
+`sen::cmd::kRepairIndices`, `sen repair`, `repair-sen-indices.sh`) makes it again.
 
 `META:TYPE` is the **semantic** type of a file (e.g. `org.sen-labs.paper`), set by `identify` plugins; Haiku itself only knows the
 technical MIME type (`application/pdf`). Do not use it for anything else.
@@ -274,6 +294,15 @@ Every relation has the property **Provenance** (`prov:wasAttributedTo`, `sen::on
 `kRelationAdd` request (a program that is no application is named by its command), unless the request brings one; the sticky classifications that the server applies carry the signature of the server.
 It is not part of what makes two relations the same: making a relation again does not make a second one; a relation that has no provenance (made by an earlier version) gets it then, one that has it keeps its first creator. A relation window names its entries after their targets; if several
 entries of the window have the same name (a person with two Contributions), each is named `<target> (<role>)` with the Role of its relation, and only a second one with the same role is numbered.
+
+A relation that a program **estimates** (an enricher that matches by a name, a date or a register's id) carries the property **Confidence** (`SEN:REL:Confidence`, `sen::onto::core::attr::kRelConfidence`, a float from 0 to 1,
+a percentage or a probability; an estimate, not a measurement). `SenConfidence.h` (header only, plain C++) is the one place for how it is made: the program lists the evidence for the relation, each with a weight
+(`sen::confidence::weight`: an identifier that both sides share 0.97, the source states it 0.90, a stay with start and end that covers the day 0.75, a stay that goes on 0.55, no dates 0.35, the name alone 0.50), and
+`Combine()` gives the confidence (the relation is wrong only if all the evidence is; evidence from one source or from people who copy each other counts less: the `correlation`; `Share()` divides the evidence among things that it
+fits equally). The program never says 1 (`kMaxEstimate`, 0.99). **A relation without the property** was made or confirmed by a person, or is stated by its source, and counts as 1; setting or editing a relation by hand
+therefore removes an estimate. Like the provenance it is not part of what makes two relations the same: the server (`relation::MergeConfidence()`) keeps the relation that is there and raises its value when the same relation is made
+again with a higher estimate (an enrichment never lowers it, and never changes one that has none or has 1). A program that finds more evidence over several calls (the authors of a paper, one after the other) collects it and
+writes the relation once with the combined value. Paperboy is the first user (`core/PaperConfidence.h` has the table).
 
 ```mermaid
 sequenceDiagram
@@ -565,7 +594,7 @@ they are listed** (a peek makes no files):
   identified keeps its technical type (`text/calendar`).
 - `sen::key::kDestinationRef` (optional) is a folder to make the entities in: **dragging items out of a relation view** (or *Copy to* / *Move to*) makes them in the folder they were dropped in, a copy of one that is kept in the Library too (the plugin finds only what is in that folder, so dropping twice makes no second file). Links and the Trash are not affected; the other files of a selection are copied as before.
 - When an entity that was deleted (or is in the Trash) is made again it is a new file with a new `SEN:ID`: the server takes the stored relation to the old one away (same identifier, target gone) and stores the new one, so there is one relation for the item.
-- Akita does it for *Copy to Library* (the menu item for items of such a relation) and for *Open related* on an item: the menu asks for the relations of the entity, not of the file that holds it. `TrackerSenRelations::IsMaterialisableItem()` tells whether an item is one (the config of its type in the MIME database).
+- Akita does it for *Add to Library* (the menu item for items of such a relation, and for entities) and for *Open related* on an item: the menu asks for the relations of the entity, not of the file that holds it. `TrackerSenRelations::IsMaterialisableItem()` tells whether an item is one (the config of its type in the MIME database).
 
 ### A new plugin: the steps
 
@@ -574,6 +603,12 @@ they are listed** (a peek makes no files):
 3. Features: `identify` sets `META:TYPE` and makes sure `BEOS:TYPE` exists; `enrich` writes attributes with the names of `SenOnto<Name>.h` (never string literals); a relation type that the plugin resolves needs an entry in the ontology (`sen-oni`, section 8) with `dynamic`, `source_types`, `label`, `inverse_label`, `app`.
 4. Settings (if any) through `common/SettingsSession.h` and the form of Shoji (spec in `spec-settings-and-message-template.md`); a plugin without settings has `SEN:plugin:hasSettings` false or no such attribute.
 5. `./build.sh` in the VM, `REVISION=N ./package.sh <name>`; the plugin lists itself in `PLUGINS.md` (generated: `tools/overview.py`).
+6. **Always query all volumes** when looking for something that exists (a person by an ORCID iD, an institution by a ROR id, a paper by its DOI, a place, an event). A BFS query is made per volume (`BQuery::SetVolume()`), and
+   what is looked for is often not on the volume of the file that is being worked on: the Library is in the home folder, a paper may be on another disk. A query on one volume makes **duplicates** (a second institution of
+   the same ROR id; a person that is matched by name alone and gets a lower confidence) and nobody notices until the volumes differ. The pattern: the volume of the file first (and make the index there if it is missing), then
+   every other volume of the `BVolumeRoster` that `KnowsQuery()` and has the index (a query on an attribute without an index does not work, so skip such a volume; indices are made per volume by `create-sen-indices.sh`).
+   `FindLocalFile()` in `plugins/paperboy/PaperStore.cpp` and `AuthorMaker::_FindByOrcid()` are the reference; `sen::lookup::EntryForId()` (`SenLookup.h`) asks all volumes already. Test it with a file on a second volume
+   (the VM has `/Develop` next to the boot volume), not only on the boot volume.
 
 ## 7. Code conventions
 

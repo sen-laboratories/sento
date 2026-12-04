@@ -15,7 +15,9 @@ a SEN:ID, as a flat list. With the **SEN key (Command)** held, the click opens t
 - one menu for every kind of classification (**Labels**, **Topics**, **Projects**...): choosing the menu itself opens the list of them, and choosing one of
   its entries opens a window with the files that have it: a query for the classification ("Files with Label \"Homework\""), the same one as *Open related...* on the classification shows. (As in the menus of the file manager, every menu can be chosen itself.)
 - **Info**: the overview of SEN as a tree: the objects on every volume, the types and relations that are installed with the number of files of each.
-- **Check**: looks for inconsistencies (the same SEN:ID on several files, files of types that are not installed, volumes without an index).
+- **Check & Repair**: looks for inconsistencies (the same SEN:ID on several files, files of types that are not installed, volumes without an index, **damaged indices**, **references to deleted files**, **files that share a SEN:ID** (copies made while SEN was not running)). A damaged
+  index makes relations of some files invisible without any message (it can happen after the computer was stopped by force); **Repair** makes it again and writes the
+  attributes of the SEN objects again, which takes seconds, and removes the references to files that were deleted with another program. Copies that were made while SEN was not running are only listed (which file is the original cannot be told by SEN; remove the SEN attributes of the copy). A copy made while SEN runs is recognised by what the file system reports (a new file that then gets the ID of another file) and made a new object at once: it loses the ID and the relations, the original keeps them. The same from a terminal: `sen repair` (or the script `repair-sen-indices.sh`).
 - **Ontologies** (above Settings, they are configuration): the ontologies that are installed, each with its icon. An ontology opens down to its types (the entities, relations,
   classifications...), and a type to its attributes: choosing a type or an attribute shows it in FileTypes (the one of SEN, package `sen_filetypes`, if it is installed
   and not switched off in the Settings), choosing an ontology shows it in its folder. Choosing *Ontologies* itself opens the folder `~/config/settings/sen/ontologies`, which shows the version, description, author and schema of each ontology as its columns (in Akita), and *Update* has the ontologies of the packages
@@ -105,8 +107,13 @@ What SEN or a plugin makes new, such as the people of the authors of a paper, th
 - It has **one folder for each type**, named in the plural: *People*, *Books*, *Movies*. The folders are made when they are first needed.
 - A person that exists already (found by its name and its key, in the Library or next to a file where an earlier version put it) is **updated where it is**, not made again.
 - From the command line: `sen --library person` prints the folder for a type (`--create` makes it, `--context <name>` asks for another context).
+- **Add to Library:** select a person, a book or another entity (also in the window of a relation, such as the *Authorship* of a paper) and choose **Add to Library** in the context menu. The item adds to the **current context**; its submenu lists all the contexts, the current one in **bold**, and adds to the one that you choose (only there: the copies in other Libraries stay as they are). A context that already has the entity (it is associated with it) is greyed out; with several files selected, a context is greyed out when it has all of them. The default context is every file and is never associated, so it stays available: if the file is in its Library already, the notification says so. The file is copied into the folder of its type in that Library, with its attributes; if it is there already (or a file of that name is), nothing is copied and the notification says so.
 
 **New objects belong to the current context.** What is made new while a context is the current one (the one that is checked in the *Context* menu) is related to it by an **Association**, as if the context were [sticky](#sticky-classifications): a file made with *New*, a relation, the people that a plugin makes. With the context's *Open related...* you see its objects. Switch it off in *Settings › SEN › Core*: then only what you have made sticky yourself is applied. The default context is every file and is never applied.
+
+## Open and Open with
+
+The context menu and the File menu have one item for both: **Open** opens the files with their preferred application. Hold **Shift** when you open the menu, or press it while the menu is open (as for *Enrich*), and it shows **Open with...** instead: choosing it asks for the application (with the choice to make it the preferred one), and its submenu lists the applications that can open the files, as before. (*Enrich* works the same way: with Shift it is *Enrich (Overwrite)*.) The keys **Command+O** and **Command+Control+O** do not change.
 
 ## Enriching a file
 
@@ -196,7 +203,7 @@ Open the relations of an event (*Open related*, group *Temporal*, where the rela
 - **Description** opens the Markdown file of the event.
 - **Events**, at a calendar, are the events that it holds. They are contained in the file as the outline of a document is: the menu of the calendar shows them as a list, in order of their start. The window of an event (Shoji) shows what the file says, also how it repeats (in words), the people with their roles and answers, the status and the links of the page and of the online meeting (click the label).
 
-The events in the folder of the Events relation are only **items** at first: a copy of such a file would copy the relation. To **keep an event as an event**, select it (or several) and choose **Copy to Library**: the calendar extractor makes the event a calendar file of its own in the Library (`Events`), named after its date and time, enriched like an event that you received alone. Keeping it again finds the file that is there. You can also **drag the events out** of the folder (or use *Copy to*): they become events in the folder where you drop them. Choosing **Open related** on such an item shows the relations of the event, for example the events before and after it.
+The events in the folder of the Events relation are only **items** at first: a copy of such a file would copy the relation. To **keep an event as an event**, select it (or several) and choose **Add to Library**: the calendar extractor makes the event a calendar file of its own in the Library (`Events`), named after its date and time, enriched like an event that you received alone. Keeping it again finds the file that is there. You can also **drag the events out** of the folder (or use *Copy to*): they become events in the folder where you drop them. Choosing **Open related** on such an item shows the relations of the event, for example the events before and after it.
 
 The folders of these relations are made when you open them: look at them (peek), or keep them. The instances of a series and the events of a calendar are places in the same calendar file, as the pages of a PDF are.
 
@@ -285,9 +292,15 @@ most relations), or press Esc or click outside the menu to cancel. The files sta
 
 ## Deleting files that have relations
 
-When you delete a file (Move to Trash, or Delete) that has relations, Akita says that it still has relations and asks whether you really want to delete it (the button *Show in Tracker* opens the folder with its relations). If you do,
-the relations of the file are removed on both sides together with it, so that no other file keeps a link to a file that is gone. (Relations that point to files that are
-already gone are removed without asking. The relations of the ontologies are read-only and stay. Labels and the like that are put on a file go with the file anyway.)
+**Moving a file to the Trash changes nothing about its relations.** Akita does not ask. The relations stay with the file, like its other attributes, and come back when you restore it. While a file is in the Trash it counts as gone: it does not
+appear in the *Open related* menus, in the graph or in the contexts, and other files do not offer it as a target. **When the Trash is emptied** (or a file is deleted on the spot), the relations of the deleted files are removed with them, on both sides, so that no other file
+keeps a link to a file that is gone. This includes the relations that other files have **to** it and keep only with themselves: delete an institution, and the people's affiliations with it go. Deleting a **label, context or topic** removes it from the files that had it.
+This is just like deleting any file: the Trash is the safety net, and *Empty Trash* asks the usual question once.
+
+When you delete a file **on the spot** (Shift+Delete, or a volume without a Trash) that still has relations to files that are there, or that other files refer to (*This Context is referenced by 12 files.*), Akita asks first, because nothing can be restored then (the button *Show in Tracker* opens the folder with its relations).
+The relations of the ontologies are read-only and stay. If a file was deleted with another program (a shell command), or while SEN was not running, the references to it stay behind until **Check & Repair** removes them.
+
+**The Default context cannot be deleted.** It stands for every file, and what is made without a context belongs to it. Akita refuses to delete, trash, rename or move it (and the folder of the contexts that holds it) and says so; if the folder is gone anyway, the SEN server makes it again.
 
 ## Sticky classifications
 

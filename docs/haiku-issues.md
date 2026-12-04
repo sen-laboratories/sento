@@ -15,6 +15,7 @@ hrev60299 nightlies) unless an entry says otherwise. Add new findings here as th
 | 3 | FileTypes | `-type <mime>` is ignored when FileTypes already runs | no |
 | 4 | Support kit, `BPropertyInfo` | `FindMatch` did not match entries with index specifiers | no |
 | 5 | package daemon | a second revision of a package makes it wait for a dialog, silently | no |
+| 6 | kernel, VM guest | kernel page fault at shutdown after BFS index errors; the VM also freezes with QEMU at 300% CPU (not yet narrowed down) | no |
 
 ## 1. `mktime` is one second late before 1970
 
@@ -81,3 +82,43 @@ handler that matched by its own code worked. Not re-checked in this repository, 
 Two revisions of one package in `~/config/packages` (or a package that is installed from a repository in `/boot/system` as well) make the package daemon open a "Package changes" window that asks which
 to keep, and nothing is activated until someone answers. The syslog says only `Volume::_PackagesEntryCreated`. Expected at least a line in the log; a test that copies packages into a VM looks as if
 the package did not install. **SEN:** the test scripts delete the older revision first.
+
+## 6. The VM hangs at shutdown when it has the emulated Intel HD Audio (`hda`)
+
+The guest of the test VM (UTM, QEMU, "Sound card: Intel HDA" = PCI 8086:293e) hangs at "Asking other processes to quit" on every restart (`shutdown -r`); QEMU spins at about 300 % CPU, ssh does not answer.
+The log of the boot that hung ends with `msi_free_vectors: freeing 1 vectors starting from 35`: the vector of the `hda` driver (once followed by a kernel page fault in an add-on). Seen on hrev60455 and hrev60493,
+with and without a package update before it. **Workaround:** no sound device in UTM; the card `virtio-sound-pci` does the same, because Haiku has no driver for it (no output in the sound preferences). The restart works every time since. The VM has no sound then. Evidence and the way it was found:
+[analysis-vm-shutdown-hang.md](analysis-vm-shutdown-hang.md). Not reported upstream (see the notes on contributions). The BFS lines in the same logs (`inode ... is already deleted`) are unrelated to the hang.
+**SEN:** the reverse relations take every file once, keyed by its `SEN:ID` (a query could list a file several times).
+
+## 7. BFS indices keep entries of deleted files after a forced stop
+
+After the VM was stopped by force (it was frozen), queries on an index silently returned a part of the files: `query "SEN:TO==*"` found 146 of the 245 files that have the attribute, and the
+syslog had `bfs: inode N is already deleted!`, `IndexIteratorGetEntry:199: Bad data` and `could not get inode N in index!` on every run of the query. The query (and `BQuery::GetNextRef()`) stops at
+the first such entry, so everything behind it is lost without a clear error; the chunk indices (`SEN:TO:7`) were damaged, too. `checkfs` does not repair the indices. **Workaround:** remove the
+index, create it again and write the attribute of the files again: `rmindex -d <volume> <attr>`, `mkindex -d <volume> -t string <attr>`, `reindex -r <attr> <folder>` (the options are `-d` and `-r`,
+not `-p`). SEN does it with *Check & Repair* (`sen repair`); a loop over a query skips an entry that cannot be read (`sen::ReadQuery`). Not reported upstream (see the notes on contributions).
+
+## 8. Debugger writes no stack into a crash report, and crashes or hangs while it tries
+
+hrev60531, 2026-12-03. WebPositive crashed in its window thread (segment violation) after a link was opened from Shoji; the report on the Desktop names the threads and the faulting one, but has no
+stack. The Debugger that wrote it crashed itself in a worker thread (invalid opcode in `libbe.so`, below `Worker::_WorkerLoop()`) and left a second report. The same day a Tracker build (Akita)
+that crashed (its executable was replaced while it ran, a mistake of the test) got the same short report, and `Debugger --save-report --team N` stayed behind after the team was gone, until it was
+killed. Not reproduced on purpose; what makes WebPositive crash is not known (the report has nothing). **SEN:** Shoji opens a link once per double click (no second invocation that could start
+the browser twice); for a frozen program take the stack with `gdb` or the Debugger's `sc` by hand before killing it. Not reported upstream (see the notes on contributions).
+
+## 9. `SetHighUIColor()` with a link colour can draw black
+
+hrev60550, 2026-12-03. Shoji's link labels set their colour with `SetHighUIColor(B_LINK_TEXT_COLOR)` in `Draw()`. They came out black (the panel text colour), turned blue only after the mouse had
+been over them, and went black again where a part of them was drawn again (another window over it). `ui_color(B_LINK_TEXT_COLOR)` in the same session is blue (51,102,187). Likely cause, from the
+sources: the client's `ui_color()` replaces a colour that the appearance settings never stored (`B_TRANSPARENT_COLOR` in the shared table) with Haiku's default, while the app_server, which
+resolves a `SetHighUIColor()` itself (`ServerWindow`, `AS_VIEW_SET_HIGH_UI_COLOR` -> `DesktopSettings::UIColor()`), takes the table as it is. **Workaround:** `SetHighColor(ui_color(...))` (the
+colour is looked up in the program); the labels are blue at once since. Not reported upstream (see the notes on contributions).
+
+## 10. `catattr -r` frees its buffer twice
+
+hrev60550, 2026-12-04. `catattr -r Media:Thumbnail <file>` stopped with "bogus pointer (double free?)" in `free()` called from `main` (the report names the semaphore `BLocale`, which only
+belongs to the locale roster and has nothing to do with it). Cause, from the sources: commit 54e0bf0d0b (2026-11-20, "Use BStackOrHeapArray for char* buffers in multiple places") made the read
+buffer of `catAttr()` a `BStackOrHeapArray<char, 512>` and removed the `free()` calls, except the one at the end of the raw branch (`if (keepRaw) { ... free(buffer); ... }`). The array converts
+to `char*`, so this compiles; it frees a stack address (attributes of up to 512 bytes) or the heap block that the destructor frees again. Every `catattr -r` crashes since. **Workaround:**
+`catattr` without `-r` (a hex dump of the first 64 KiB) or a small `fs_read_attr()` program; SEN does not call `catattr -r`. Not reported upstream (see the notes on contributions).
