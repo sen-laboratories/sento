@@ -379,6 +379,12 @@ inline constexpr char kRemote[]        = "SEN:remote";
  */
 inline constexpr char kInverseOnly[]    = "SEN:inverseOnly";
 /**
+ * bool: the relation is worked out once and then stored (lazily): the first time it is asked for at a file that has no stored set of it, the server asks the application of the
+ * relation (as for a dynamic one) and stores the answer at the source; later the stored set is read. Items whose targets are no files yet are kept as pending items and become
+ * entities (kMaterialiseAs) when the relation is opened as a folder. The citations of a paper. Schema annotation `lazy`.
+ */
+inline constexpr char kLazy[]           = "SEN:lazy";
+/**
  * strings: the relation can start only at files of these types (without it, at any file). A type is a MIME type or the
  * start of one, e.g. a supertype ("audio"), like the filters for the templates of a new file.
  */
