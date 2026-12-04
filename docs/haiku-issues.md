@@ -114,3 +114,11 @@ been over them, and went black again where a part of them was drawn again (anoth
 sources: the client's `ui_color()` replaces a colour that the appearance settings never stored (`B_TRANSPARENT_COLOR` in the shared table) with Haiku's default, while the app_server, which
 resolves a `SetHighUIColor()` itself (`ServerWindow`, `AS_VIEW_SET_HIGH_UI_COLOR` -> `DesktopSettings::UIColor()`), takes the table as it is. **Workaround:** `SetHighColor(ui_color(...))` (the
 colour is looked up in the program); the labels are blue at once since. Not reported upstream (see the notes on contributions).
+
+## 10. `catattr -r` frees its buffer twice
+
+hrev60550, 2026-12-04. `catattr -r Media:Thumbnail <file>` stopped with "bogus pointer (double free?)" in `free()` called from `main` (the report names the semaphore `BLocale`, which only
+belongs to the locale roster and has nothing to do with it). Cause, from the sources: commit 54e0bf0d0b (2026-11-20, "Use BStackOrHeapArray for char* buffers in multiple places") made the read
+buffer of `catAttr()` a `BStackOrHeapArray<char, 512>` and removed the `free()` calls, except the one at the end of the raw branch (`if (keepRaw) { ... free(buffer); ... }`). The array converts
+to `char*`, so this compiles; it frees a stack address (attributes of up to 512 bytes) or the heap block that the destructor frees again. Every `catattr -r` crashes since. **Workaround:**
+`catattr` without `-r` (a hex dump of the first 64 KiB) or a small `fs_read_attr()` program; SEN does not call `catattr -r`. Not reported upstream (see the notes on contributions).
