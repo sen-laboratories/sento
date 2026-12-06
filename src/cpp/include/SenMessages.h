@@ -81,9 +81,20 @@ inline constexpr uint32_t kRelationsGetSelf             = 'SRsg';
  * sensei::key::kTargets message for each item that has an entity now, with key::kTargetRef (the entity file) and key::kItemId (the item). B_NOT_SUPPORTED: the relation makes no entities
  * (it has no `SEN:materialiseAs`): what is kept is the file of the relation. Optional: key::kDestinationRef, a folder to make the entities in (what is dropped in a folder is made there,
  * and a copy of an entity that is kept elsewhere is made too); without it they are made in the Library of the entity type, and an entity that is kept is found. The server also stores the
- * relation Contains between the file and each entity, and takes away such a relation to an entity of the same item that is gone (deleted, or in the Trash).
+ * relation Contains between the file and each entity, and takes away such a relation to an entity of the same item that is gone (deleted, or in the Trash). For a lazy relation (conf::kLazy)
+ * the items are pending items (only key::kItemId is needed): each becomes the relation itself to its entity, and is no longer pending.
  */
 inline constexpr uint32_t kRelationsMaterialise         = 'SRmt';
+/**
+ * A plugin hands the items of a relation of a file to the server, which stores them (a plugin never writes a relation attribute itself): a relation type with `SEN:lazy` (conf::kLazy), the
+ * citations of a paper. Request: key::kSourceRef, key::kRelationType, and sensei::key::kTargets one message for each item, as for sensei::cmd::kResolve: key::kItemId is the key of the
+ * item (`doi:...`, `arxiv:...`, `openalex:W...`, else a hash of what identifies it), sensei::key::kName what the menus show for an item that is no file yet (authors, year, title), the
+ * other fields are the properties of the relation (named like the attributes of the entity, so that it is made from them: dc:title, dc:identifier...). An item with
+ * key::kTargetRef (a file that is there: found by a local query) becomes a relation to that file; an item without one is kept as a pending item (key::kPending) in the attribute of the
+ * relation, until the entity it stands for is made (key::kMaterialisePending, or kRelationsMaterialise with the item). The items of a key replace the pending items of that key that were
+ * stored before; several items of one key are several places that cite the same work (one set of properties each). Answered with key::kResult and kCount (the items stored).
+ */
+inline constexpr uint32_t kRelationsStoreItems          = 'SRst';
 inline constexpr uint32_t kRelationsGetAllSelf          = 'SRsa';
 inline constexpr uint32_t kRelationsGetCompatible       = 'SRgc';
 inline constexpr uint32_t kRelationsGetCompatibleTypes  = 'SRgt';
@@ -307,6 +318,21 @@ inline constexpr char kRelationConfigMap[]  = "SEN:relationConfigMap";
 inline constexpr char kRelationConfig[]     = "SEN:relationConfig";
 /** selected relation target in nested relations (self or n-ary) */
 inline constexpr char kItemId[]             = "SEN:itemId";
+/**
+ * A pending item of a lazy relation (conf::kLazy): what stands for a file that is not there yet (a work that a paper cites, before it is an entity). It is stored like any other relation in
+ * the attribute of the relation, a field with one or more sets of properties, but the field is named by the key of the item (`doi:...`, `arxiv:...`: key::kItemId of the plugin's item) and not
+ * by the `SEN:ID` of a target, and each set has this property (bool, true). The server leaves such fields out when it resolves a relation (they have no target to resolve, are not in `SEN:TO`
+ * and have no inverse); key::kResolvePending asks for them. The set keeps the properties of the relation to be, and sensei::key::kName for the menus.
+ */
+inline constexpr char kPending[]            = "SEN:REL:pending";
+/** bool in kRelationsGet: also answer the pending items of a lazy relation (key::kPendingItems), for the menus */
+inline constexpr char kResolvePending[]     = "SEN:resolvePending";
+/** in the reply of kRelationsGet with key::kResolvePending: a message (B_MESSAGE_TYPE) for each key of a pending item, the first of its sets with key::kItemId, next to key::kRelations */
+inline constexpr char kPendingItems[]       = "SEN:pendingItems";
+/** in the attribute of a lazy relation (conf::kLazy): when its items were worked out (B_TIME_TYPE, seconds); a file with it is not asked again, also when nothing was found */
+inline constexpr char kResolvedAt[]         = "SEN:REL:resolvedAt";
+/** bool in kRelationsGet: make the entities of the pending items first (the folder of a lazy relation), so that every item is a target */
+inline constexpr char kMaterialisePending[] = "SEN:materialisePending";
 /** the source of a relation as entry_ref, named the way Haiku names it */
 inline constexpr char kSourceRef[]          = "refs";
 inline constexpr char kSourceId[]           = "SEN:sourceId";

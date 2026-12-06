@@ -186,6 +186,7 @@ Defined in the ontology resource `SEN:REL:CONFIG` of the relation type, in a mes
 | `SEN:self` | reflexive: the relation lives *inside* the source file (headings of a document, includes of a source file, files of an archive). Resolved by `extract` plugins; Tracker shows these in a separate menu (currently "Open self...", to be called **"Open contained..."**). Self relations are what allow looking *into* a file. |
 | `SEN:inverseOnly` | the relation is offered from the side of its target only: the relations of a file that say its forward direction (the label, *contains*) are not listed with its relations, the opposite one (*contained in*) is. For a relation whose forward direction is what the self relation of the file shows (*Open contained*), so that it is not there twice. Schema annotation `inverse_only`. |
 | `SEN:materialiseAs` | an entity type (`entity/x-vnd.sen-labs.entity.event`): what an *item* of the relation stands for. A contained item is a place in the file of the source, not a file of its own; with this flag the plugin of the relation can make the entity (see "Items that are entities" below). Without it the relation file is what is kept (a deep link). Schema annotation `materialise_as`. |
+| `SEN:lazy` | worked out once by the plugin of the type, the first time it is opened at a file, and **stored** (the citations of a paper: they do not change). Items that are no files yet are kept as *pending items* in the same attribute and become entities (`SEN:materialiseAs`) when they are opened (see "Lazy relations" below). Schema annotation `lazy`. |
 | `SEN:relation` | config of the forward direction (label, ...) |
 | `SEN:inverse` | config of the opposite direction (label, ...) |
 
@@ -595,6 +596,25 @@ they are listed** (a peek makes no files):
 - `sen::key::kDestinationRef` (optional) is a folder to make the entities in: **dragging items out of a relation view** (or *Copy to* / *Move to*) makes them in the folder they were dropped in, a copy of one that is kept in the Library too (the plugin finds only what is in that folder, so dropping twice makes no second file). Links and the Trash are not affected; the other files of a selection are copied as before.
 - When an entity that was deleted (or is in the Trash) is made again it is a new file with a new `SEN:ID`: the server takes the stored relation to the old one away (same identifier, target gone) and stores the new one, so there is one relation for the item.
 - Akita does it for *Add to Library* (the menu item for items of such a relation, and for entities) and for *Open related* on an item: the menu asks for the relations of the entity, not of the file that holds it. `TrackerSenRelations::IsMaterialisableItem()` tells whether an item is one (the config of its type in the MIME database).
+
+### Lazy relations: worked out once, stored, made into entities on demand
+
+A relation that a plugin works out from a file that does not change (the citations of a paper) is `lazy` (`SEN:lazy`): it is worked out once and stored like any other relation, in stages: IDs and flat data first, entities only when they are asked for.
+It is not `dynamic`.
+
+- **Offered before it is worked out:** a file of its `source_types` has the relation in *Open related* when the preferred application of the type is a plugin that names the type in its file types (as for a navigator). A file where it was worked out and nothing was found does not have it.
+- **Worked out the first time it is opened:** `kRelationsGet` of a file whose attribute does not say `SEN:REL:resolvedAt` (`sen::key::kResolvedAt`, `B_TIME_TYPE`) asks the plugin with `sensei::cmd::kResolve`, in the channel of the plugin, as for a dynamic relation. The answer is a
+  `kTargets` message for each item: `sen::key::kItemId` is its key (`doi:...`, `arxiv:...`, `openalex:W...`, else a hash of what identifies it), `sensei::key::kName` what the menu shows (authors, year, title), `sen::key::kTargetRef` the file if the plugin found it (a local query on the indexed
+  IDs), the other fields are the properties of the relation, named like the attributes of the entity (`dc:title`, `dc:identifier`, `schema:pageStart`...). The server stores it (`StoreItems()` in `LazyRelations.cpp`): an item with a file is a relation to it (both directions, `SEN:TO`); an item
+  without one is a **pending item**: a field of the same attribute like a target, with its sets of properties, but named by the key of the item instead of a `SEN:ID`, and each set has `SEN:REL:pending` (`sen::key::kPending`, true). It is in no `SEN:TO` and has no inverse. The server's reading of a relation (`ReadRelationsOfType()`) leaves such fields out unless it is asked for them (`sen::key::kResolvePending` in `kRelationsGet`); a program that reads the attribute itself skips the sets that have `kPending`. Then the attribute says `SEN:REL:resolvedAt`, also when
+  nothing was found, and the plugin is not asked again. A plugin that fails (or no plugin) leaves it unmarked, so it is asked next time.
+- **A plugin can hand items over** at other times (at enrich): `sen::cmd::kRelationsStoreItems` with `refs`, `kRelationType` and the same `kTargets` messages; the items of a key replace the pending items of that key. A plugin never writes `SEN:REL:*` itself.
+- **Several items of one key** are several places that cite one work (pages 46 and 50): each becomes its own set of properties of the one relation.
+- **The answer:** `kRelations` has the targets only; with `kResolvePending` the pending items are `sen::key::kPendingItems` of the reply, one message for each key (the menus ask for them). Akita lists them after the targets, by their name, with the icon of the entity type.
+- **Made into entities when they are opened:** one item from the menu (`kRelationsMaterialise` with its `kItemId`; Akita opens the entity), or all of them when the relation is opened as a folder (`kRelationsGet` with `sen::key::kMaterialisePending`, which Akita sends for every folder). The server
+  asks the plugin with `sensei::cmd::kMaterialise` (once per key), stores each item of the key as a relation **of the lazy type itself** to the entity (not Contains), with the inverse (*cited by*), and takes the key out of the pending items.
+
+Tests: `tests/vm/lazy-relations.sh` in sen-core (a stub plugin, `LazyStub.cpp`).
 
 ### A new plugin: the steps
 
