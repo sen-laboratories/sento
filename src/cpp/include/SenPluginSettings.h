@@ -12,7 +12,8 @@
  *
  *  - where the entities that a plugin finds in a file go (a person for each author of a book, for the director of a movie): files of their own, or only names in the attributes,
  *  - whether the user is asked which one is meant if a lookup finds several answers (several books for a title),
- *  - the most entities of one type that a plugin makes of a file (the first 10 authors).
+ *  - the most entities of one type that a plugin makes of a file (the first 10 authors),
+ *  - who the user is (the attendee of an event that is the user, the address that a service asks for).
  *
  * The SEN server keeps these settings and answers:
  *
@@ -27,6 +28,7 @@
 
 #include <Message.h>
 #include <Messenger.h>
+#include <String.h>
 
 #include <string.h>
 
@@ -45,6 +47,8 @@ struct SharedSettings {
 	bool	askIfSeveral = true;
 	/** the most entities of one type that are made of one file: 0 for none, sen::key::kMaxEntitiesInternal (255) if the setting is All */
 	int32	maxEntities = sen::key::kMaxEntitiesDefault;
+	/** who the user is: `Name <address>`, an address, or the name of a person; "" if the user did not say */
+	BString	myself;
 };
 
 /** Asks the server for the settings that all plugins share; the defaults if there is no server or it does not answer. */
@@ -58,6 +62,7 @@ LoadSharedSettings()
 
 	BMessage request(sen::cmd::kCoreSettings);
 	request.AddString(sen::key::kScope, sen::key::kScopePlugins);
+	request.AddBool(sen::key::kValuesOnly, true);
 	BMessage reply;
 	if (server.SendMessage(&request, &reply, 3000000, 3000000) != B_OK)
 		return result;
@@ -72,6 +77,7 @@ LoadSharedSettings()
 		result.maxEntities = sen::key::kMaxEntitiesInternal;		// (All)
 	else if (most >= 0)
 		result.maxEntities = most;
+	result.myself = settings.GetString(sen::key::kMyself, "");
 	return result;
 }
 

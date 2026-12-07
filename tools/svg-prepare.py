@@ -75,7 +75,7 @@ def style_of(element):
 
 
 def path_points(d):
-    """the subpaths of an absolute path (M, L, H, V, A, C and Z): lists of ('L', x, y) / ('C', x1, y1, x2, y2, x, y) / ('A', rx, ry, rot, large, sweep, x, y) with the closing"""
+    """the subpaths of an absolute path (M, L, H, V, A, C, Q and Z; a quadratic curve becomes a cubic one): lists of ('L', x, y) / ('C', x1, y1, x2, y2, x, y) / ('A', rx, ry, rot, large, sweep, x, y) with the closing"""
     tokens = re.findall(r'[A-Za-z]|-?\d*\.?\d+(?:[eE][-+]?\d+)?', d)
     subpaths = []
     current = None
@@ -114,11 +114,15 @@ def path_points(d):
         elif command == 'C':
             x1, y1, x2, y2, x, y = take(6)
             current['segments'].append(('C', x1, y1, x2, y2, x, y))
+        elif command == 'Q':
+            qx, qy, ex, ey = take(4)
+            current['segments'].append(('C', x + 2.0 / 3 * (qx - x), y + 2.0 / 3 * (qy - y), ex + 2.0 / 3 * (qx - ex), ey + 2.0 / 3 * (qy - ey), ex, ey))
+            x, y = ex, ey
         elif command == 'A':
             rx, ry, rot, large, sweep, x, y = take(7)
             current['segments'].append(('A', rx, ry, rot, large, sweep, x, y))
         else:
-            raise ValueError('path command not supported: %s (use absolute M L H V C A Z)' % command)
+            raise ValueError('path command not supported: %s (use absolute M L H V C Q A Z)' % command)
     return subpaths
 
 

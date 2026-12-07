@@ -202,10 +202,12 @@ inline constexpr char kApiVersion[] = "apiVersion";
 inline constexpr char kResult[]     = "result";
 
 // ---- common request fields
-/** string, field of kCoreSettings and kCoreSettingsSet: whose settings are meant. kScopeCore (default): the server itself; kScopePlugins: what all plugins share (key::kExtractInto, kAskIfSeveral, kMaxEntities). */
+/** string, field of kCoreSettings and kCoreSettingsSet: whose settings are meant. kScopeCore (default): the server itself; kScopePlugins: what all plugins share (key::kExtractInto, kAskIfSeveral, kMaxEntities, kMyself). */
 inline constexpr char kScope[]   = "SEN:scope";
 inline constexpr char kScopeCore[]    = "core";
 inline constexpr char kScopePlugins[] = "plugins";
+/** bool, field of kCoreSettings: only the values are wanted (a plugin reads them), not the choices of the fields of the settings window, which take a while to collect. */
+inline constexpr char kValuesOnly[] = "SEN:valuesOnly";
 /** kScope: the settings of the feature Enrich (the node *Enrich* below *Plugins*): key::kEnrichOnDemand. Read it with sen::plugins::EnrichOnDemand(). */
 inline constexpr char kScopeEnrich[]  = "enrich";
 
@@ -281,6 +283,9 @@ inline constexpr int32 kMaxEntitiesDefault     = 10;
 inline constexpr int32 kMaxEntitiesLimit       = 100;
 /** what a plugin gets as the most entities when the setting is "All" (a number of its own so that a plugin never has to ask whether there is a limit) */
 inline constexpr int32 kMaxEntitiesInternal    = 255;
+/** string in the settings: who the user is, `Name <address>`, an address, or the name of a person (the field *Myself* of the node *Plugins*; "" if the user did not say). Read it with
+ *  sen::plugins::LoadSharedSettings(). */
+inline constexpr char kMyself[]                = "SEN:myself";
 /** bool in the settings of the scope kScopeEnrich: a plugin that needs a place or a thing to be enriched first (the spatial navigator, for a place that has no position yet) enriches it
  *  when the user asks for what it needs (default true); off: it says what is missing and the user enriches it. Read it with sen::plugins::EnrichOnDemand(). */
 inline constexpr char kEnrichOnDemand[]        = "SEN:enrichOnDemand";
