@@ -9,8 +9,8 @@
 #
 # Usage: svg-prepare.py <in.svg> <out.svg>      then: svg2hvif.py <out.svg> [--rdef]
 #
-# What it does not do: clip paths, masks, filters, text, images, `use`; a radial gradient's focal point is dropped; the stroke of a path that has arcs or curves is not made (the stroke of
-# lines and polygons is). It says so (an error) where the drawing needs more.
+# What it does not do: clip paths, masks, filters, text, images, `use`; a radial gradient's focal point is dropped; an arc in a path that has a transform is not
+# read. It says so (an error) where the drawing needs more.
 
 import math
 import re
@@ -192,8 +192,40 @@ def bounds(subpaths):
     return min(xs), min(ys), max(xs), max(ys)
 
 
+def arc_points(start, rx, ry, rotation, large, sweep, end, steps=24):
+    """points along an elliptical arc of a path (the end point notation of SVG, made one with a centre: SVG 1.1, F.6)"""
+    (x1, y1), (x2, y2) = start, end
+    rx, ry = abs(rx), abs(ry)
+    if rx == 0 or ry == 0 or start == end:
+        return [end]
+    cos, sin = math.cos(math.radians(rotation)), math.sin(math.radians(rotation))
+    dx, dy = (x1 - x2) / 2.0, (y1 - y2) / 2.0
+    xp, yp = cos * dx + sin * dy, -sin * dx + cos * dy
+    scale = (xp / rx) ** 2 + (yp / ry) ** 2
+    if scale > 1:
+        rx, ry = rx * math.sqrt(scale), ry * math.sqrt(scale)
+    numerator = (rx * ry) ** 2 - (rx * yp) ** 2 - (ry * xp) ** 2
+    factor = math.sqrt(max(0.0, numerator / ((rx * yp) ** 2 + (ry * xp) ** 2)))
+    if bool(large) == bool(sweep):
+        factor = -factor
+    cxp, cyp = factor * rx * yp / ry, -factor * ry * xp / rx
+    cx, cy = cos * cxp - sin * cyp + (x1 + x2) / 2.0, sin * cxp + cos * cyp + (y1 + y2) / 2.0
+    begin = math.atan2((yp - cyp) / ry, (xp - cxp) / rx)
+    angle = math.atan2((-yp - cyp) / ry, (-xp - cxp) / rx) - begin
+    if sweep and angle < 0:
+        angle += 2 * math.pi
+    elif not sweep and angle > 0:
+        angle -= 2 * math.pi
+    points = []
+    for n in range(1, steps):
+        a = begin + angle * n / steps
+        points.append((cx + rx * cos * math.cos(a) - ry * sin * math.sin(a), cy + rx * sin * math.cos(a) + ry * cos * math.sin(a)))
+    points.append(end)
+    return points
+
+
 def flatten(sp):
-    """the points of a subpath for the stroke: the curves are sampled (a stroked path with arcs is not supported)"""
+    """the points of a subpath for the stroke: curves and arcs are sampled"""
     points = [sp['start']]
     for seg in sp['segments']:
         if seg[0] == 'L':
@@ -208,7 +240,7 @@ def flatten(sp):
                 points.append((u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3,
                                u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3))
         else:
-            raise ValueError('the stroke of a path with arcs is not supported')
+            points += arc_points(points[-1], seg[1], seg[2], seg[3], seg[4], seg[5], (seg[6], seg[7]))
     if sp['closed'] and len(points) > 1 and points[0] == points[-1]:
         points.pop()
     return points
