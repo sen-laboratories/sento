@@ -162,7 +162,7 @@ inline constexpr uint32_t kUiOpenGraph          = 'SUgr';
 inline constexpr uint32_t kUiOpenClassification = 'SUcl';
 /** open the query with the files that are classified by an entity (refs: the file of the entity) */
 inline constexpr uint32_t kUiOpenClassified = 'SUcd';
-/** open the query with the SEN plugins that are installed */
+/** open the query with the SEN plugins that are installed (with key::kFeature: only those that offer that feature) */
 inline constexpr uint32_t kUiOpenPlugins = 'SUpl';
 /** show the About window of a plugin: it is started with B_ABOUT_REQUESTED (kPluginSignature: its signature) */
 inline constexpr uint32_t kUiShowPluginAbout = 'SUpa';
@@ -223,6 +223,8 @@ inline constexpr char kLibraryPath[]     = "SEN:libraryPath";
 inline constexpr char kCreate[]          = "SEN:create";
 /** string: the application signature of a plugin */
 inline constexpr char kPluginSignature[] = "SEN:pluginSignature";
+/** string: a feature of plugins (sensei::feature: "enrich", "navigate"...) */
+inline constexpr char kFeature[]         = "SEN:feature";
 inline constexpr char kCount[]          = "SEN:count";
 /** bool, with kRepairIndices: make all indices of SEN again, not only the damaged ones */
 inline constexpr char kForce[]          = "SEN:force";
