@@ -122,3 +122,11 @@ belongs to the locale roster and has nothing to do with it). Cause, from the sou
 buffer of `catAttr()` a `BStackOrHeapArray<char, 512>` and removed the `free()` calls, except the one at the end of the raw branch (`if (keepRaw) { ... free(buffer); ... }`). The array converts
 to `char*`, so this compiles; it frees a stack address (attributes of up to 512 bytes) or the heap block that the destructor frees again. Every `catattr -r` crashes since. **Workaround:**
 `catattr` without `-r` (a hex dump of the first 64 KiB) or a small `fs_read_attr()` program; SEN does not call `catattr -r`. Not reported upstream (see the notes on contributions). Still so with hrev60580 (2026-12-08).
+
+## 11. `BUrl::UrlEncode()` garbles letters outside ASCII
+
+hrev60580, 2026-12-08. `BUrl::UrlEncode(BString("Über"), true)` gives `%FFFF%FFFFber` instead of `%C3%9Cber`; ASCII (spaces, `&`, `#`, `%`, quotes) is encoded right. Likely cause (from the output,
+not checked in the sources): the byte is formatted as a signed `char`, so a UTF-8 byte becomes `FFFFFFC3` and is cut to the first four digits. Repro: print the result of that call (`g++ x.cpp -lbe`).
+**Workaround:** encode the bytes as `unsigned char` in own code (`EncodeForAddress()` in Shoji's `ShojiLinkLabel.cpp`; the plugins have their own encoders already). Not reported upstream (see the
+notes on contributions).
+
