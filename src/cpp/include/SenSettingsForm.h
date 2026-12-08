@@ -77,7 +77,9 @@ const char* const kAttrStep			= "step";			///< double
 const char* const kAttrOrder		= "order";			///< int32: the place among the fields of its message (the fields without one keep the order of the message)
 const char* const kAttrRestart		= "restart";		///< bool: a change takes effect when the program is started again
 const char* const kAttrHidden		= "hidden";			///< bool: not shown
-const char* const kAttrEnabledWhen	= "enabled_when";	///< string `key=value`: the control is enabled only while the field `key` of the same message has this value; `&` joins conditions (all hold), `|` alternatives (one holds): `mode=custom&flag=true|mode=other`
+const char* const kAttrGroup		= "group";			///< string: fields that follow each other (by `order`) and name the same group stand in a box with that title; a field that stands beside another needs none
+const char* const kAttrLink			= "link";			///< string, of a button (`kind = button`) that is not bound to a master: a link button with a fixed address (a `Get key...` to the sign-up page of a service): pressing it opens the address, the owner is not asked
+const char* const kAttrEnabledWhen	= "enabled_when";	///< string `key=value`: the control is enabled only while the field `key` of the same message has this value; `&` joins conditions (all hold), `|` alternatives (one holds): `mode=custom&flag=true|mode=other`; `key!=value` holds while it has another value (`api_key!=`: while a key is there, also while it is typed)
 const char* const kAttrList			= "list";			///< bool: the field is a list (edited in a list) also with one value or none
 const char* const kAttrReadOnly		= "readonly";		///< bool: a column of a table (`kind = table`) or a text field is only shown, not edited: the name of a row, a state that the owner reports
 const char* const kAttrShows			= "shows";			///< string, of a button (`kind = button`): the name of a `readonly` text field of the same message that is shown right of the button, in the same line, not in a line of its own
