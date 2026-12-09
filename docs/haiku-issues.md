@@ -130,3 +130,10 @@ not checked in the sources): the byte is formatted as a signed `char`, so a UTF-
 **Workaround:** encode the bytes as `unsigned char` in own code (`EncodeForAddress()` in Shoji's `ShojiLinkLabel.cpp`; the plugins have their own encoders already). Not reported upstream (see the
 notes on contributions).
 
+
+## 12. `BGridLayout::ItemAt(column, row)` returns `0x1` for a cell that an item spans
+
+hrev60402 sources (`src/kits/interface/GridLayout.cpp`), seen 2026-12-09. An item that spans several cells is stored in the first one only; the others hold the private mark
+`OCCUPIED_GRID_CELL`, `(BLayoutItem*)0x1`, and the public `ItemAt()` returns it, so a `NULL` check passes and using the item crashes. Repro: `grid->AddView(view, 0, 0, 2, 1)`, then
+`grid->ItemAt(1, 0)->View()`. **Workaround:** accept only pointers that are among `BLayout::ItemAt(index)` (`LetFieldsGrow()` in Shoji's `FormColumns.cpp`), or read the cells before anything spans them
+(`ReadFormRows()` in `ShojiTemplateView.cpp`). Not reported upstream (see the notes on contributions).

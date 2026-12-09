@@ -152,6 +152,8 @@ inline constexpr uint32_t kReplyRelations = 'SCre';
 inline constexpr uint32_t kUiShowInfo     = 'SUin';
 /** show the window that checks for inconsistencies */
 inline constexpr uint32_t kUiShowCheck    = 'SUck';
+/** report a problem: the server asks how, packs its log into a file on the Desktop and opens a message in Mail or a new issue for the user to send */
+inline constexpr uint32_t kUiSendLog      = 'SUlg';
 inline constexpr uint32_t kUiShowSettings = 'SUse';
 inline constexpr uint32_t kUiShowAbout    = 'SUab';
 /** open the query with all SEN objects (the files with a SEN:ID): the knowledge graph as a flat list */
@@ -400,6 +402,17 @@ inline constexpr char kSelf[]          = "SEN:self";
  * Library is the entity, and the relations of the entity are those of the item. Without it the file of the relation is what is kept (a deep link: the references of a PDF).
  */
 inline constexpr char kMaterialiseAs[] = "SEN:materialiseAs";
+/**
+ * string, a property of an ITEM: the signature of the plugin that makes the entity of the item. For a relation type that many plugins use and that so says neither what its items are
+ * nor who makes them (Contains): the item says both, with kMaterialiseAs, e.g. the works of a bibliography, which are made References by the plugin of papers. Only the signature
+ * of a SEN plugin counts.
+ */
+inline constexpr char kMaterialiseBy[] = "SEN:materialiseBy";
+/**
+ * message, in the config of a relation type: the kinds of the relation that are read their own way, each a string named after the kind with the label of the opposite direction
+ * ("lists" = "listed in"). A set with that kind (SEN:REL:Kind) is labelled with it, and the other end with the opposite one. Schema annotation `kind_labels`.
+ */
+inline constexpr char kKindLabels[]     = "SEN:kindLabels";
 /**
  * bool: working the relation out asks a service on the internet (slow, and the place of a quota or a permission): a view that
  * shows many relations at once ("all relations") does not ask for it; opening the relation itself does. Independent of kDynamic and kSelf.

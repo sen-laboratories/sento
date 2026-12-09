@@ -57,6 +57,8 @@ RandomBits(int bits)
 	bool random = false;
 	FILE* file = fopen("/dev/urandom", "rb");
 	if (file != nullptr) {
+		// without a buffer: only the 8 bytes are read, not 4 KB of random numbers (which takes milliseconds on Haiku: ids are made by the thousands)
+		setvbuf(file, nullptr, _IONBF, 0);
 		random = fread(&value, sizeof(value), 1, file) == 1;
 		fclose(file);
 	}
