@@ -414,6 +414,11 @@ inline constexpr char kMaterialiseBy[] = "SEN:materialiseBy";
  */
 inline constexpr char kKindLabels[]     = "SEN:kindLabels";
 /**
+ * bool: opening a target of the relation leads to one of its sources: a Reference is read in a file that publishes it (the relation Publication). The file manager shows that file in its
+ * folder ("Reveal target"). Schema annotation `opens_source`.
+ */
+inline constexpr char kOpensSource[]    = "SEN:opensSource";
+/**
  * bool: working the relation out asks a service on the internet (slow, and the place of a quota or a permission): a view that
  * shows many relations at once ("all relations") does not ask for it; opening the relation itself does. Independent of kDynamic and kSelf.
  */
