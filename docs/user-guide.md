@@ -23,6 +23,7 @@ a SEN:ID, as a flat list. With the **SEN key (Command)** held, the click opens t
   and not switched off in the Settings), choosing an ontology shows it in its folder. Choosing *Ontologies* itself opens the folder `~/config/settings/sen/ontologies`, which shows the version, description, author and schema of each ontology as its columns (in Akita), and *Update* has the ontologies of the packages
   installed now, which is otherwise done when the server starts and when a package comes or goes.
 - **Graph...** (below Ontologies): the [graph](#the-graph) of the objects and their relations.
+- **Import...** and **Export...**: [take the objects of a context out as RDF, and bring them in](#export-and-import-as-rdf).
 - **Settings**: opens the [settings window](#the-settings-window).
 - **About**, **Restart**, **Restart Akita** (only if Akita is installed) and **Quit**. Restart quits the server and starts it again (it is the way to apply what a new version of the server brings); Restart Akita does what `akita restart` does, to apply a new Akita. Quitting asks first: without the
   server, copies of files keep the SEN:ID of the original, which breaks the lookup by ID. It stays off until you start it again (`sen start`, or the next login).
@@ -69,6 +70,26 @@ connected stand by themselves, so you see at a glance what belongs together: an 
 - **Save as SVG...** saves the picture of the window as it is: its size, zoom and position, the selection emphasised, the names that you see.
 - **Save selection...** (enabled when something is selected) saves the selected dot with the dots that it is directly connected to, or the two ends of a selected line, laid out as in the graph. The name that is
   suggested for the file has no spaces or other characters that mean something in a path or a URL.
+
+## Export and import as RDF
+
+**Export...** in the SEN menu writes objects and their relations as RDF (N-Quads, `.nq`): any tool for linked data reads it, and the `gts` tool packs it into a `.gts` file. The window asks what to export,
+with options of which one is chosen at a time:
+
+1. **Export from**: the **current context**, or **selected contexts**, a list with a check box for each (a click chooses one, **Shift** and a click a range, **Command** and a click adds or removes one,
+   and so does a click on the box). The list is there only for the second option.
+2. **Into**: the file (**Browse...** asks for it).
+
+The file holds the objects of the contexts (the files of their Library and their classifications) with their attributes, **including their annotations** (highlights, comments, bookmarks), and the relations between them; relations to objects that are not part of the export
+are left out, as it says when it is done. The files themselves (a PDF, a movie) are not in it yet, only what SEN knows about them. It also says what the data needs: the **ontologies** and **types** that it
+uses (`owl:Ontology`, `rdfs:Class`, with the name of the package that installs the ontology) and where it comes from (a `prov:Activity` with the version of the server and the time).
+
+**Import...** reads such a file. **Import from**: the file. **Into context**: the **current context**, a **selected context** (one of the list), or a **new context**, whose name is suggested from the title in the file or its
+name. Objects that are there already (the same SEN:ID) are not changed: only attributes that they lack are added. A file that is a document and not an object of SEN (a PDF that was exported with its attributes) is not
+made again. A label or topic that has the name of one that is there is that one: what the file says about it goes to it.
+
+Before importing, the window compares the ontologies that the file names with those that are installed: a green mark says **All ontologies available.**, an orange one **2 ontologies missing: people, books**
+(also an older one than the file was made with). **Install...** opens the Terminal with `pkgman install` for them; pkgman shows what it will do and asks, and when it is done the window checks again.
 
 ## The settings window
 

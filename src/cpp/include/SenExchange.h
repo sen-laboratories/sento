@@ -565,7 +565,8 @@ struct Reader {
 		long order = 0;
 		for (const rdf::Quad* quad : quads) {
 			const std::string& predicate = quad->predicate.value;
-			if (skip.count(predicate) != 0 || predicate == pred::kType) {
+			// (what the node says about itself is only at its top: below it a message may have a field `rdf:type`, as the selector of an annotation has)
+			if (depth == 0 && (skip.count(predicate) != 0 || predicate == pred::kType)) {
 				used.insert(quad);
 				continue;
 			}

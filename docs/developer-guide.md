@@ -245,6 +245,23 @@ the target without needing it). The label of the relation says it the way of the
 
 The kinds correspond to other vocabularies: Debian and RPM have Depends/Requires, Recommends, Suggests, Enhances/Supplements, Conflicts, Replaces/Obsoletes, Provides; SPDX has `dependsOn` and its variants.
 
+### 3.5 The RDF exchange
+
+Export and import are two windows of the server (`sen-core/src/ui/ExchangeWindows.*`, shown by `kUiShowExport` and `kUiShowImport` of the Deskbar menu), the work is `sen-core/src/exchange/` (`Collect`, `Apply`,
+`DescribeDataset`, `CheckOntologies`, `InstallPackages`) and the mapping to statements is header only in sento, so that it is tested without Haiku (`SenRdf.h`: terms and N-Quads, `SenExchange.h`: the dataset).
+
+- An entity is `<urn:sen:TSID>` (`sen::id::ToIri()`) with `rdf:type` the IRI of its type (`https://sen-labs.org/ns/mime/entity/...`), `sen:mimeType`, `sen:semanticType`, `sen:fileName`, and its attributes as
+  statements: the name of the attribute is the predicate (`dc:title` the Dublin Core IRI, `SEN:x` `https://sen-labs.org/ns/sen#x`, a name without a vocabulary `https://sen-labs.org/ns/attr/<name>`), the type of the attribute the
+  datatype of the literal (`xsd:integer`, `xsd:double`, `xsd:boolean`, `xsd:dateTime`). A list attribute stays one literal as it is stored: RDF has no order, and the order of authors matters.
+- A relation is a node `urn:sen:rel:SOURCE:TYPE:TARGET[:n]` with `sen:relationType`, `sen:source`, `sen:target` and its properties (a nested message is a node of its own). Relations are exported as they are stored, in both
+  directions where both ends store them, so import writes them forward only (`RelationHandler::StoreImportedRelation()`) and makes no inverse. A pending item of a lazy relation is not exported: it is worked out again.
+- What is left out: `BEOS:*`, `be:*`, `SYS:*`, thumbnails, the identity and relation attributes (they are the statements above), raw data and attributes that are messages, except `SEN:annotations`: that one is data of the user, and its annotations travel as nested nodes below the file (`<file>/SEN%3Aannotations`, one node per annotation, its `oa:` statements and selectors below it, the order of values kept), and come back as the same message attribute. The messages of other programs (their window state) are counted and left out.
+- The description of the data: `sen:dataset` (`dcterms:title`, `prov:generatedAtTime`, `prov:wasGeneratedBy` an activity that `prov:used` each ontology), `owl:Ontology` nodes (`https://sen-labs.org/ns/ontology/<name>`:
+  version, schema, `sen:package`, `dcterms:requires` the core), the types as `rdfs:Class` (entities) and `rdf:Property` (relations) with `rdfs:isDefinedBy`. The ontology of a type is the target of the relation
+  *provides* (defined by) that the installer puts on the type in the MIME database. The e-mail address of the author of an ontology is not exported.
+- Import never overwrites: an object with the same SEN:ID gets the attributes it lacks; one that is not an entity type of an installed ontology is not made. The window of the import is the place to flag what is
+  missing, and `InstallPackages()` only opens the Terminal with `pkgman install` (names are checked to be package names, pkgman asks the user).
+
 ## 4. Names: three layers, three conventions
 
 Names serve different purposes and are therefore written differently.

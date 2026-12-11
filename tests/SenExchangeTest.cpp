@@ -113,6 +113,58 @@ TEST(AnEntityComesBackAsItWas)
 	}
 }
 
+TEST(TheAnnotationsOfAFileAreAMessageAttributeThatComesBack)
+{
+	// SEN:annotations: oa: statements, a target with a selector below the annotation
+	Property selector;
+	selector.name = "oa:hasSelector";
+	selector.value.type = Value::kGroup;
+	selector.value.group = {Text("rdf:type", "oa:FragmentSelector"), Text("rdf:value", "page=12")};
+	Property target;
+	target.name = "oa:hasTarget";
+	target.value.type = Value::kGroup;
+	target.value.group = {selector};
+	Property annotation;
+	annotation.name = "urn:uuid:7c0a4c5e-2d62-4a21-9d3b-0a5a1d6f8e11";
+	annotation.value.type = Value::kGroup;
+	annotation.value.group = {Text("oa:motivatedBy", "oa:highlighting"), target, Text("oa:motivatedBy", "oa:commenting")};
+	Property annotations;
+	annotations.name = "SEN:annotations";
+	annotations.value.type = Value::kGroup;
+	annotations.value.group = {annotation};
+
+	Dataset dataset;
+	Entity book = Book();
+	book.attributes.push_back(annotations);
+	dataset.entities.push_back(book);
+	std::vector<sen::rdf::Quad> quads;
+	CHECK_EQ(ParseNQuads(WriteNQuads(ToQuads(dataset)), &quads), static_cast<size_t>(0));
+	const Dataset back = FromQuads(quads);
+	CHECK_EQ(back.ignored, static_cast<size_t>(0));
+	CHECK_EQ(back.entities.size(), static_cast<size_t>(1));
+	if (back.entities.size() != 1)
+		return;
+	const Property* got = Find(back.entities[0].attributes, "SEN:annotations");
+	CHECK(got != nullptr);
+	if (got == nullptr || got->value.type != Value::kGroup || got->value.group.size() != 1)
+		return;
+	const Property& each = got->value.group[0];
+	CHECK_STR(each.name, "urn:uuid:7c0a4c5e-2d62-4a21-9d3b-0a5a1d6f8e11");
+	CHECK_EQ(each.value.group.size(), static_cast<size_t>(3));
+	const Property* motive = Find(each.value.group, "oa:motivatedBy");
+	CHECK(motive != nullptr && motive->value.text == "oa:highlighting");
+	const Property* targetBack = Find(each.value.group, "oa:hasTarget");
+	CHECK(targetBack != nullptr && targetBack->value.type == Value::kGroup && targetBack->value.group.size() == 1);
+	if (targetBack != nullptr && targetBack->value.group.size() == 1) {
+		const Property& found = targetBack->value.group[0];
+		CHECK_STR(found.name, "oa:hasSelector");
+		const Property* page = Find(found.value.group, "rdf:value");
+		CHECK(page != nullptr && page->value.text == "page=12");
+		const Property* kind = Find(found.value.group, "rdf:type");		// (a field of a message, not the type of the node)
+		CHECK(kind != nullptr && kind->value.text == "oa:FragmentSelector");
+	}
+}
+
 TEST(ARelationWithMessagesAsProperties)
 {
 	Dataset dataset;
