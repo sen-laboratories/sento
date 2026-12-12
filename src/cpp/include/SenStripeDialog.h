@@ -88,21 +88,112 @@ ScaleDown(const BBitmap* source, float height)
 			for (int32 sy = y0; sy < y1; sy++) {
 				const uint8* pixel = from + sy * source->BytesPerRow() + x0 * 4;
 				for (int32 sx = x0; sx < x1; sx++, pixel += 4) {
-					blue += pixel[0];
-					green += pixel[1];
-					red += pixel[2];
-					alpha += hasAlpha ? pixel[3] : 255;
+					// (the colour of a pixel counts as much as it is opaque: else the edges next to transparent parts get dark)
+					const uint32 opacity = hasAlpha ? pixel[3] : 255;
+					blue += pixel[0] * opacity;
+					green += pixel[1] * opacity;
+					red += pixel[2] * opacity;
+					alpha += opacity;
 					count++;
 				}
 			}
 			uint8* out = to + y * target->BytesPerRow() + x * 4;
-			out[0] = blue / count;
-			out[1] = green / count;
-			out[2] = red / count;
+			out[0] = alpha > 0 ? blue / alpha : 0;
+			out[1] = alpha > 0 ? green / alpha : 0;
+			out[2] = alpha > 0 ? red / alpha : 0;
 			out[3] = alpha / count;
 		}
 	}
 	return target;
+}
+
+
+/**
+ * Whether a picture is a stack of sheets (what StackSheets() makes of the first page of a document: the page with the others sticking out to the right and below it): the top
+ * left and bottom right corner are opaque, the other two are not. It has its own outline, so it gets no frame around its rectangle.
+ */
+inline bool
+IsStackPicture(const BBitmap* picture)
+{
+	if (picture == NULL || !picture->IsValid() || picture->ColorSpace() != B_RGBA32)
+		return false;
+	const int32 width = picture->Bounds().IntegerWidth() + 1, height = picture->Bounds().IntegerHeight() + 1;
+	const auto alpha = [picture](int32 x, int32 y) { return ((const uint8*) picture->Bits())[y * picture->BytesPerRow() + x * 4 + 3]; };
+	return alpha(0, 0) >= 128 && alpha(width - 1, height - 1) >= 128 && alpha(width - 1, 0) < 128 && alpha(0, height - 1) < 128;
+}
+
+
+/** The shadow of a picture that has no rectangle of its own: its shape in black, as faint as @p opacity (of 255). */
+inline BBitmap*
+ShadowOf(const BBitmap* picture, uint8 opacity)
+{
+	BBitmap* shadow = new BBitmap(picture);
+	if (!shadow->IsValid() || shadow->ColorSpace() != B_RGBA32) {
+		delete shadow;
+		return NULL;
+	}
+	uint8* bits = (uint8*) shadow->Bits();
+	for (int32 i = 0; i + 3 < shadow->BitsLength(); i += 4) {
+		bits[i] = bits[i + 1] = bits[i + 2] = 0;
+		bits[i + 3] = bits[i + 3] * opacity / 255;
+	}
+	return shadow;
+}
+
+
+/**
+ * How many sheets show under the first page of a document of @p pages pages (0 to 4): a sign for the thickness, not the count (1 page: none; to 30, which a paper usually has:
+ * one; to 100: two, a thesis to 300: three, more (a book): four).
+ */
+inline int32
+SheetsUnder(int32 pages)
+{
+	if (pages <= 1)
+		return 0;
+	if (pages <= 30)
+		return 1;
+	if (pages <= 100)
+		return 2;
+	return pages <= 300 ? 3 : 4;
+}
+
+
+/**
+ * The first page of a document as a stack: the page is repeated @p sheets times behind itself, each copy shifted to the right and down, with a thin grey edge so that the sheets
+ * can be told apart, on a transparent background. The shift follows the size of the picture.
+ * @return the stack, which replaces @p page (that is deleted); @p page itself if there is no sheet to draw or it cannot be made
+ */
+inline BBitmap*
+StackSheets(BBitmap* page, int32 sheets)
+{
+	if (page == NULL || !page->IsValid() || sheets <= 0 || (page->ColorSpace() != B_RGB32 && page->ColorSpace() != B_RGBA32))
+		return page;
+	const int32 width = page->Bounds().IntegerWidth() + 1, height = page->Bounds().IntegerHeight() + 1;
+	// (wide enough to be seen when the picture is shown at a few hundred pixels)
+	const int32 step = std::max((int32) 3, std::max(width, height) / 55);
+	const int32 line = std::max((int32) 1, height / 320);
+	BBitmap* stack = new BBitmap(BRect(0, 0, width + sheets * step - 1, height + sheets * step - 1), B_RGBA32);
+	if (!stack->IsValid()) {
+		delete stack;
+		return page;
+	}
+	memset(stack->Bits(), 0, stack->BitsLength());
+	// (from the farthest sheet to the first page, which is at the top left and on top)
+	for (int32 sheet = sheets; sheet >= 0; sheet--) {
+		for (int32 y = 0; y < height; y++) {
+			const uint8* from = (const uint8*) page->Bits() + y * page->BytesPerRow();
+			uint8* to = (uint8*) stack->Bits() + (sheet * step + y) * stack->BytesPerRow() + sheet * step * 4;
+			for (int32 x = 0; x < width; x++, from += 4, to += 4) {
+				const bool edge = x < line || y < line || x >= width - line || y >= height - line;
+				to[0] = edge ? 0x70 : from[0];
+				to[1] = edge ? 0x70 : from[1];
+				to[2] = edge ? 0x70 : from[2];
+				to[3] = 0xff;
+			}
+		}
+	}
+	delete page;
+	return stack;
 }
 
 
@@ -172,7 +263,14 @@ public:
 		BWindow(FrameFor(center, picture), "picture", B_NO_BORDER_WINDOW_LOOK, B_MODAL_APP_WINDOW_FEEL,
 			B_NOT_RESIZABLE | B_NOT_ZOOMABLE | B_NOT_MINIMIZABLE | B_ASYNCHRONOUS_CONTROLS)
 	{
-		AddChild(new View(Bounds(), picture));
+		// Haiku has no transparent windows: a stack of sheets, which has no rectangle of its own, lies on a copy of what the screen shows where the window is going to be
+		BBitmap* behind = NULL;
+		if (IsStackPicture(picture)) {
+			BRect area = Frame();
+			if (BScreen(this).GetBitmap(&behind, false, &area) != B_OK)
+				behind = NULL;
+		}
+		AddChild(new View(Bounds(), picture, behind));
 		// (a modal window gets no click that is made elsewhere, in a window of the application or on the desktop: the view looks at the mouse, so that a click outside puts the picture away)
 		SetPulseRate(40000);
 	}
@@ -199,7 +297,9 @@ private:
 				picture = scaled;
 			}
 		}
-		const float width = picture->Bounds().Width() + 1 + 2 * frame, height = picture->Bounds().Height() + 1 + 2 * frame;
+		// (a stack of sheets has room for its shadow to the right and below)
+		const float room = IsStackPicture(picture) ? 6 : 0;
+		const float width = picture->Bounds().Width() + 1 + 2 * frame + room, height = picture->Bounds().Height() + 1 + 2 * frame + room;
 		(void) maxWidth;
 		BRect rect(0, 0, width - 1, height - 1);
 		rect.OffsetTo(floorf(center.x - width / 2), floorf(center.y - height / 2));
@@ -217,16 +317,21 @@ private:
 
 	class View : public BView {
 	public:
-		View(BRect frame, BBitmap* picture)
+		View(BRect frame, BBitmap* picture, BBitmap* behind)
 			:
 			BView(frame, "picture", B_FOLLOW_ALL, B_WILL_DRAW | B_PULSE_NEEDED),
 			fPicture(picture),
+			fBehind(behind),
 			fReleased(false)
 		{
 			SetViewColor(B_TRANSPARENT_COLOR);
 		}
 
-		virtual ~View() { delete fPicture; }
+		virtual ~View()
+		{
+			delete fPicture;
+			delete fBehind;
+		}
 
 		virtual void
 		AttachedToWindow()
@@ -238,12 +343,27 @@ private:
 		Draw(BRect)
 		{
 			BRect bounds = Bounds();
-			SetHighColor(0, 0, 0);
-			FillRect(bounds);
-			SetHighColor(255, 255, 255);
-			FillRect(bounds.InsetByCopy(1, 1));
-			SetDrawingMode(B_OP_ALPHA);
-			SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+			if (fBehind != NULL) {
+				// (a stack of sheets: no frame, what was behind shows where the picture has nothing, with a soft shadow of its shape)
+				DrawBitmap(fBehind, B_ORIGIN);
+				SetDrawingMode(B_OP_ALPHA);
+				SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+				BBitmap* shadow = ShadowOf(fPicture, 90);
+				if (shadow != NULL) {
+					DrawBitmap(shadow, BPoint(7, 7));
+					delete shadow;
+				}
+			} else {
+				SetHighColor(0, 0, 0);
+				FillRect(bounds);
+				// (what a picture with transparent parts lies on: the colour of the stripe that it comes from, not white; a white line is the frame, as in the stripe)
+				SetHighColor(tint_color(ui_color(B_PANEL_BACKGROUND_COLOR), B_DARKEN_1_TINT));
+				FillRect(bounds.InsetByCopy(1, 1));
+				SetHighColor(255, 255, 255);
+				StrokeRect(bounds.InsetByCopy(1, 1));
+				SetDrawingMode(B_OP_ALPHA);
+				SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
+			}
 			DrawBitmap(fPicture, BPoint(2, 2));
 			SetDrawingMode(B_OP_COPY);
 		}
@@ -278,6 +398,7 @@ private:
 
 	private:
 		BBitmap*	fPicture;
+		BBitmap*	fBehind;
 		bool		fReleased;
 	};
 };
@@ -326,6 +447,16 @@ public:
 		Invalidate();
 	}
 
+	/** A line of text below the picture ("12 pages"), centred on it; empty for none. It does not change the size of the stripe: it is drawn in the space under the picture. */
+	void
+	SetCaption(const char* caption)
+	{
+		if (fCaption == (caption != NULL ? caption : ""))
+			return;
+		fCaption = caption != NULL ? caption : "";
+		Invalidate();
+	}
+
 	virtual ~StripeView()
 	{
 		delete fPicture;
@@ -350,6 +481,17 @@ public:
 		SetDrawingMode(B_OP_ALPHA);
 		SetBlendingMode(B_PIXEL_ALPHA, B_ALPHA_OVERLAY);
 		const BRect frame = picture.InsetByCopy(-2, -2);
+		if (IsStackPicture(fPicture)) {
+			BBitmap* shadow = ShadowOf(fPicture, kShadowAlpha * 2);
+			if (shadow != NULL) {
+				DrawBitmap(shadow, at + BPoint(kShadowDistance, kShadowDistance));
+				delete shadow;
+			}
+			DrawBitmap(fPicture, at);
+			SetDrawingMode(B_OP_COPY);
+			_DrawCaption(stripe, picture, frame.bottom);
+			return;
+		}
 		// (the shadow is only outside of the frame: a picture with transparent parts is not darkened by it)
 		BRegion outside(Bounds());
 		outside.Exclude(frame);
@@ -366,6 +508,8 @@ public:
 		StrokeRect(picture.InsetByCopy(-1, -1));
 		DrawBitmap(fPicture, at);
 		SetDrawingMode(B_OP_COPY);
+
+		_DrawCaption(stripe, picture, frame.bottom);
 	}
 
 	/** the enlarged picture belongs to the window of the stripe: it closes with it */
@@ -416,6 +560,25 @@ public:
 	}
 
 private:
+	/** the line of text below the picture, centred on it */
+	void
+	_DrawCaption(BRect stripe, BRect picture, float below)
+	{
+		if (fCaption.Length() == 0)
+			return;
+		// (below the shadow, in the colour of text on a panel; cut short if it is wider than the stripe)
+		const float spacing = be_control_look->DefaultLabelSpacing();
+		font_height height;
+		be_plain_font->GetHeight(&height);
+		SetFont(be_plain_font);
+		BString text(fCaption);
+		TruncateString(&text, B_TRUNCATE_END, stripe.Width() - spacing);
+		SetHighColor(ui_color(B_PANEL_TEXT_COLOR));
+		SetLowColor(ViewColor());
+		const float width = StringWidth(text.String());
+		DrawString(text.String(), BPoint(picture.left + (picture.Width() - width) / 2, below + kShadowDistance + kShadowBlur + 2 + height.ascent));
+	}
+
 	void
 	_FitToPicture()
 	{
@@ -442,6 +605,7 @@ private:
 	BBitmap*	fPicture;
 	BBitmap*	fFull;
 	BMessenger	fEnlarged;
+	BString		fCaption;
 };
 
 

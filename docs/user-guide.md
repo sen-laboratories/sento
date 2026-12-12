@@ -18,13 +18,12 @@ a SEN:ID, as a flat list. With the **SEN key (Command)** held, the click opens t
 - **Check & Repair**: looks for inconsistencies (the same SEN:ID on several files, files of types that are not installed, volumes without an index, **damaged indices**, **references to deleted files**, **files that share a SEN:ID** (copies made while SEN was not running)). A damaged
   index makes relations of some files invisible without any message (it can happen after the computer was stopped by force); **Repair** makes it again and writes the
   attributes of the SEN objects again, which takes seconds, and removes the references to files that were deleted with another program. Copies that were made while SEN was not running are only listed (which file is the original cannot be told by SEN; remove the SEN attributes of the copy). A copy made while SEN runs is recognised by what the file system reports (a new file that then gets the ID of another file) and made a new object at once: it loses the ID and the relations, the original keeps them. The same from a terminal: `sen repair` (or the script `repair-sen-indices.sh`).
-- **Ontologies** (above Settings, they are configuration): the ontologies that are installed, each with its icon. An ontology opens down to its types (the entities, relations,
+- **Ontologies** (they are configuration): the ontologies that are installed, each with its icon. An ontology opens down to its types (the entities, relations,
   classifications...), and a type to its attributes: choosing a type or an attribute shows it in FileTypes (the one of SEN, package `sen_filetypes`, if it is installed
   and not switched off in the Settings), choosing an ontology shows it in its folder. Choosing *Ontologies* itself opens the folder `~/config/settings/sen/ontologies`, which shows the version, description, author and schema of each ontology as its columns (in Akita), and *Update* has the ontologies of the packages
   installed now, which is otherwise done when the server starts and when a package comes or goes.
 - **Graph...** (below Ontologies): the [graph](#the-graph) of the objects and their relations.
-- **Settings**: opens the [settings window](#the-settings-window).
-- **About**, **Restart**, **Restart Akita** (only if Akita is installed) and **Quit**. Restart quits the server and starts it again (it is the way to apply what a new version of the server brings); Restart Akita does what `akita restart` does, to apply a new Akita. Quitting asks first: without the
+- **Restart** and **Restart Akita** (only if Akita is installed); and in the last block **Settings** (opens the [settings window](#the-settings-window)), **About** and **Quit**. Restart quits the server and starts it again (it is the way to apply what a new version of the server brings); Restart Akita does what `akita restart` does, to apply a new Akita. Quitting asks first: without the
   server, copies of files keep the SEN:ID of the original, which breaks the lookup by ID. It stays off until you start it again (`sen start`, or the next login).
 
 The same information is on the command line: `sen info`, `sen types` and `sen check` (see the README of sen-core).
