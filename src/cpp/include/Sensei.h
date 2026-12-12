@@ -33,6 +33,11 @@ inline constexpr uint32_t kIdentify = 'SEid';
 inline constexpr uint32_t kNavigate = 'SEnv';
 /** a plugin's reply */
 inline constexpr uint32_t kResult   = 'SErs';
+/**
+ * Open the journal entry of a day, made from a template if there is none yet (the notes plugin; sent by the Daily Note item of the SEN menu). Optional: `kind` (string: log,
+ * reflection, plan; default log) and `date` (int64, any time of the day; default now).
+ */
+inline constexpr uint32_t kDailyNote = 'SEdn';
 
 /**
  * Resolve a dynamic relation between files (a relation type with `SEN:dynamic` that is not a self relation: the spatial relations within, touches...). The server asks the navigator
