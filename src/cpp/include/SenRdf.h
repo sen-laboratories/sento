@@ -10,7 +10,7 @@
  *
  * What SEN exchanges with the rest of the world is RDF (see SenExchange.h for how the objects of SEN become statements). This is the small part that every
  * format of the exchange needs: a term (an IRI, a blank node, a literal with a datatype or a language), a statement of four terms (subject, predicate, object,
- * graph; an empty graph is the default graph), and the plain-text format N-Quads (RDF 1.1), one statement per line, which every RDF tool reads and the
+ * graph; an empty graph is the default graph), and the plain-text formats N-Quads (RDF 1.1) and JSON-LD (WriteJsonLd(), ParseJsonLd()), one statement per line, which every RDF tool reads and the
  * `gts` tool of GTS (`from-nq`) packs into a `.gts` file. N-Quads is exact and has no layout to get wrong: what is written is what a reader parses.
  *
  * The attributes of SEN are named by compact IRIs (`dc:title`, `schema:isbn`, `SEN:ID`): Expand() and Compact() translate between those names and IRIs with
@@ -22,7 +22,11 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <algorithm>
+#include <map>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace sen {
@@ -584,6 +588,580 @@ ParseNQuads(const std::string& text, std::vector<Quad>* quads, std::string* firs
 		start = end + 1;
 	}
 	return skipped;
+}
+
+// ---- JSON-LD 1.1 (the flattened form: one node object for each subject) ----
+
+namespace detail {
+
+/** writes the text as a JSON string (with the quotes); UTF-8 stays as it is */
+inline void
+AppendJsonString(std::string* out, const std::string& text)
+{
+	*out += '"';
+	for (unsigned char c : text) {
+		switch (c) {
+			case '"':	*out += "\\\""; break;
+			case '\\':	*out += "\\\\"; break;
+			case '\n':	*out += "\\n"; break;
+			case '\r':	*out += "\\r"; break;
+			case '\t':	*out += "\\t"; break;
+			default:
+				if (c < 0x20 || c == 0x7F) {
+					char buffer[8];
+					snprintf(buffer, sizeof(buffer), "\\u%04X", c);
+					*out += buffer;
+				} else
+					*out += static_cast<char>(c);
+		}
+	}
+	*out += '"';
+}
+
+/** An IRI as the JSON-LD of SEN writes it as a key or a type: a compact IRI (`dc:title`) when a prefix of the context starts it, else the IRI. */
+inline std::string
+CompactForJson(const std::string& iri, std::set<std::string>* used)
+{
+	for (const Prefix& known : Prefixes()) {
+		const std::string base = known.iri;
+		if (iri.size() > base.size() && iri.compare(0, base.size(), base) == 0 && iri.compare(base.size(), 2, "//") != 0) {
+			used->insert(known.name);
+			return std::string(known.name) + ":" + iri.substr(base.size());
+		}
+	}
+	return iri;
+}
+
+inline std::string
+NodeId(const Term& term)
+{
+	return term.kind == Kind::kBlank ? "_:" + term.value : term.value;
+}
+
+}	// namespace detail
+
+/**
+ * The statements as JSON-LD: `{"@context": {prefixes}, "@graph": [nodes]}`, a node for each subject with its properties as arrays of values (the flattened form of JSON-LD 1.1,
+ * which any processor expands and turns into RDF). Types are `@type`; an IRI is `{"@id": ...}`; a literal is a string, or `{"@value", "@type"}` / `{"@value", "@language"}`: nothing is
+ * turned into a number, so that what was written is what is read. Statements of a named graph are in a node `{"@id": graph, "@graph": [nodes]}`.
+ */
+inline std::string
+WriteJsonLd(const std::vector<Quad>& quads)
+{
+	std::set<std::string> used;
+	// (graph -> subject -> predicate -> objects, in the order that they come)
+	struct Node {
+		std::vector<std::string> properties;
+		std::map<std::string, std::vector<std::string> > values;
+		std::vector<std::string> types;
+	};
+	std::vector<Term> graphs;
+	std::map<Term, std::vector<Term> > subjects;
+	std::map<std::pair<Term, Term>, Node> nodes;
+	const std::string type = std::string(ns::kRdf) + "type";
+	for (const Quad& quad : quads) {
+		if (subjects.find(quad.graph) == subjects.end())
+			graphs.push_back(quad.graph);
+		std::vector<Term>& list = subjects[quad.graph];
+		if (std::find(list.begin(), list.end(), quad.subject) == list.end())
+			list.push_back(quad.subject);
+		Node& node = nodes[std::make_pair(quad.graph, quad.subject)];
+		if (quad.predicate.value == type && quad.object.kind == Kind::kIri) {
+			node.types.push_back(detail::CompactForJson(quad.object.value, &used));
+			continue;
+		}
+		std::string value;
+		const Term& object = quad.object;
+		if (object.kind == Kind::kLiteral) {
+			if (object.language.empty() && object.datatype.empty()) {
+				detail::AppendJsonString(&value, object.value);
+			} else {
+				value = "{\"@value\": ";
+				detail::AppendJsonString(&value, object.value);
+				if (!object.language.empty()) {
+					value += ", \"@language\": ";
+					detail::AppendJsonString(&value, object.language);
+				} else {
+					value += ", \"@type\": ";
+					detail::AppendJsonString(&value, detail::CompactForJson(object.datatype, &used));
+				}
+				value += "}";
+			}
+		} else {
+			value = "{\"@id\": ";
+			detail::AppendJsonString(&value, detail::NodeId(object));
+			value += "}";
+		}
+		const std::string key = detail::CompactForJson(quad.predicate.value, &used);
+		if (node.values.find(key) == node.values.end())
+			node.properties.push_back(key);
+		node.values[key].push_back(value);
+	}
+
+	auto writeNodes = [&](std::string* out, const Term& graph, const std::string& indent) {
+		bool first = true;
+		for (const Term& subject : subjects[graph]) {
+			const Node& node = nodes[std::make_pair(graph, subject)];
+			*out += first ? "\n" : ",\n";
+			first = false;
+			*out += indent + "{\"@id\": ";
+			detail::AppendJsonString(out, detail::NodeId(subject));
+			if (!node.types.empty()) {
+				*out += ", \"@type\": [";
+				for (size_t i = 0; i < node.types.size(); i++) {
+					if (i > 0)
+						*out += ", ";
+					detail::AppendJsonString(out, node.types[i]);
+				}
+				*out += "]";
+			}
+			for (const std::string& key : node.properties) {
+				*out += ",\n" + indent + "  ";
+				detail::AppendJsonString(out, key);
+				*out += ": [";
+				const std::vector<std::string>& values = node.values.at(key);
+				for (size_t i = 0; i < values.size(); i++) {
+					if (i > 0)
+						*out += ", ";
+					*out += values[i];
+				}
+				*out += "]";
+			}
+			*out += "}";
+		}
+	};
+
+	std::string body;
+	bool first = true;
+	for (const Term& graph : graphs) {
+		if (graph.IsEmpty()) {
+			writeNodes(&body, graph, "    ");
+			first = false;
+			continue;
+		}
+		body += first ? "\n" : ",\n";
+		first = false;
+		body += "    {\"@id\": ";
+		detail::AppendJsonString(&body, detail::NodeId(graph));
+		body += ", \"@graph\": [";
+		writeNodes(&body, graph, "      ");
+		body += "]}";
+	}
+
+	std::string text = "{\n  \"@context\": {";
+	bool firstPrefix = true;
+	for (const Prefix& known : Prefixes()) {
+		if (used.find(known.name) == used.end())
+			continue;
+		text += firstPrefix ? "\n    " : ",\n    ";
+		firstPrefix = false;
+		detail::AppendJsonString(&text, known.name);
+		text += ": ";
+		detail::AppendJsonString(&text, known.iri);
+	}
+	text += firstPrefix ? "},\n" : "\n  },\n";
+	text += "  \"@graph\": [" + body + "]\n}\n";
+	return text;
+}
+
+namespace detail {
+
+/** A JSON value (what JSON-LD needs: no numbers beyond their text). */
+struct Json {
+	enum Type { kNull, kBool, kNumber, kString, kArray, kObject } type = kNull;
+	std::string					text;			///< a string, or the text of a number or of true/false
+	std::vector<Json>			items;
+	std::vector<std::pair<std::string, Json> >	members;	///< in the order of the file
+
+	const Json* Find(const std::string& key) const
+	{
+		for (const auto& member : members) {
+			if (member.first == key)
+				return &member.second;
+		}
+		return nullptr;
+	}
+};
+
+class JsonReader {
+public:
+	JsonReader(const std::string& text) : fText(text), fAt(0) {}
+
+	bool Read(Json* value, std::string* error)
+	{
+		if (!Value(value, 0)) {
+			*error = fError.empty() ? "not JSON" : fError;
+			return false;
+		}
+		Space();
+		if (fAt != fText.size()) {
+			*error = "text after the end of the JSON";
+			return false;
+		}
+		return true;
+	}
+
+private:
+	void Space() { while (fAt < fText.size() && isspace(static_cast<unsigned char>(fText[fAt]))) fAt++; }
+	bool Fail(const char* what) { if (fError.empty()) fError = what; return false; }
+
+	bool Value(Json* value, int depth)
+	{
+		if (depth > 64)
+			return Fail("nested too deep");
+		Space();
+		if (fAt >= fText.size())
+			return Fail("the JSON ends too soon");
+		const char c = fText[fAt];
+		if (c == '{') {
+			fAt++;
+			value->type = Json::kObject;
+			Space();
+			if (fAt < fText.size() && fText[fAt] == '}') { fAt++; return true; }
+			while (true) {
+				Space();
+				std::string key;
+				if (fAt >= fText.size() || fText[fAt] != '"' || !String(&key))
+					return Fail("a key is missing");
+				Space();
+				if (fAt >= fText.size() || fText[fAt] != ':')
+					return Fail("a colon is missing");
+				fAt++;
+				Json member;
+				if (!Value(&member, depth + 1))
+					return false;
+				value->members.push_back(std::make_pair(key, member));
+				Space();
+				if (fAt < fText.size() && fText[fAt] == ',') { fAt++; continue; }
+				if (fAt < fText.size() && fText[fAt] == '}') { fAt++; return true; }
+				return Fail("a comma or } is missing");
+			}
+		}
+		if (c == '[') {
+			fAt++;
+			value->type = Json::kArray;
+			Space();
+			if (fAt < fText.size() && fText[fAt] == ']') { fAt++; return true; }
+			while (true) {
+				Json item;
+				if (!Value(&item, depth + 1))
+					return false;
+				value->items.push_back(item);
+				Space();
+				if (fAt < fText.size() && fText[fAt] == ',') { fAt++; continue; }
+				if (fAt < fText.size() && fText[fAt] == ']') { fAt++; return true; }
+				return Fail("a comma or ] is missing");
+			}
+		}
+		if (c == '"') {
+			value->type = Json::kString;
+			return String(&value->text);
+		}
+		const char* words[] = {"true", "false", "null"};
+		for (const char* word : words) {
+			const size_t length = strlen(word);
+			if (fText.compare(fAt, length, word) == 0) {
+				value->type = word[0] == 'n' ? Json::kNull : Json::kBool;
+				value->text = word;
+				fAt += length;
+				return true;
+			}
+		}
+		const size_t start = fAt;
+		while (fAt < fText.size() && (isdigit(static_cast<unsigned char>(fText[fAt])) || strchr("+-.eE", fText[fAt]) != nullptr))
+			fAt++;
+		if (fAt == start)
+			return Fail("not a JSON value");
+		value->type = Json::kNumber;
+		value->text = fText.substr(start, fAt - start);
+		return true;
+	}
+
+	int Hex4(size_t at)
+	{
+		if (at + 4 > fText.size())
+			return -1;
+		int code = 0;
+		for (size_t i = at; i < at + 4; i++) {
+			const char h = fText[i];
+			code <<= 4;
+			if (h >= '0' && h <= '9') code |= h - '0';
+			else if (h >= 'a' && h <= 'f') code |= h - 'a' + 10;
+			else if (h >= 'A' && h <= 'F') code |= h - 'A' + 10;
+			else return -1;
+		}
+		return code;
+	}
+
+	bool String(std::string* out)
+	{
+		fAt++;	// the quote
+		while (fAt < fText.size()) {
+			const char c = fText[fAt++];
+			if (c == '"')
+				return true;
+			if (c != '\\') {
+				*out += c;
+				continue;
+			}
+			if (fAt >= fText.size())
+				break;
+			const char e = fText[fAt++];
+			switch (e) {
+				case 'n': *out += '\n'; break;
+				case 'r': *out += '\r'; break;
+				case 't': *out += '\t'; break;
+				case 'b': *out += '\b'; break;
+				case 'f': *out += '\f'; break;
+				case '/': case '\\': case '"': *out += e; break;
+				case 'u':
+				{
+					int code = Hex4(fAt);
+					if (code < 0)
+						return Fail("a bad \\u escape");
+					fAt += 4;
+					if (code >= 0xD800 && code < 0xDC00 && fText.compare(fAt, 2, "\\u") == 0) {
+						const int low = Hex4(fAt + 2);
+						if (low >= 0xDC00 && low < 0xE000) {
+							code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+							fAt += 6;
+						}
+					}
+					AppendUtf8(out, static_cast<uint32_t>(code));
+					break;
+				}
+				default:
+					return Fail("a bad escape in a string");
+			}
+		}
+		return Fail("a string does not end");
+	}
+
+	const std::string&	fText;
+	size_t				fAt;
+	std::string			fError;
+};
+
+/** the state of one JSON-LD document that is read: the prefixes of its context, the blank nodes that it makes */
+struct JsonLdReader {
+	std::map<std::string, std::string>	prefixes;
+	std::string							vocab;
+	std::vector<Quad>*					quads;
+	std::string							error;
+	size_t								skipped = 0;
+	int									blanks = 0;
+
+	std::string Expand(const std::string& name, bool isVocab) const
+	{
+		const size_t colon = name.find(':');
+		if (colon != std::string::npos && name.compare(colon + 1, 2, "//") != 0) {
+			const auto found = prefixes.find(name.substr(0, colon));
+			if (found != prefixes.end())
+				return found->second + name.substr(colon + 1);
+		}
+		if (colon == std::string::npos && isVocab && !vocab.empty())
+			return vocab + name;
+		const auto term = prefixes.find(name);
+		if (colon == std::string::npos && term != prefixes.end())
+			return term->second;
+		return name;
+	}
+
+	void ReadContext(const Json& context)
+	{
+		if (context.type == Json::kArray) {
+			for (const Json& item : context.items)
+				ReadContext(item);
+			return;
+		}
+		if (context.type != Json::kObject)
+			return;
+		for (const auto& member : context.members) {
+			if (member.first == "@vocab" && member.second.type == Json::kString)
+				vocab = member.second.text;
+			else if (member.second.type == Json::kString && member.first[0] != '@')
+				prefixes[member.first] = member.second.text;
+			else if (member.second.type == Json::kObject && member.first[0] != '@') {
+				const Json* id = member.second.Find("@id");
+				if (id != nullptr && id->type == Json::kString)
+					prefixes[member.first] = id->text;
+			}
+		}
+		// (a prefix may be written with another: expand once)
+		for (auto& entry : prefixes)
+			entry.second = Expand(entry.second, false);
+	}
+
+	Term NodeTerm(const std::string& id) const
+	{
+		if (id.compare(0, 2, "_:") == 0)
+			return Blank(id.substr(2));
+		return Iri(Expand(id, false));
+	}
+
+	/** reads a value of a property: adds the statement; a node object inside is read as a node of its own */
+	void ReadValue(const Term& subject, const Term& predicate, const Json& value, const Term& graph, const std::string& language)
+	{
+		Quad quad;
+		quad.subject = subject;
+		quad.predicate = predicate;
+		quad.graph = graph;
+		switch (value.type) {
+			case Json::kString:
+				quad.object = language.empty() ? Literal(value.text) : Language(value.text, language);
+				break;
+			case Json::kNumber:
+				quad.object = Typed(value.text, std::string(ns::kXsd) + (value.text.find_first_of(".eE") == std::string::npos ? "integer" : "double"));
+				break;
+			case Json::kBool:
+				quad.object = Typed(value.text, std::string(ns::kXsd) + "boolean");
+				break;
+			case Json::kArray:
+				for (const Json& item : value.items)
+					ReadValue(subject, predicate, item, graph, language);
+				return;
+			case Json::kObject:
+			{
+				const Json* literal = value.Find("@value");
+				if (literal != nullptr) {
+					std::string text = literal->text;
+					const Json* typeMember = value.Find("@type");
+					const Json* languageMember = value.Find("@language");
+					if (literal->type == Json::kNull)
+						return;
+					if (languageMember != nullptr && languageMember->type == Json::kString)
+						quad.object = Language(text, languageMember->text);
+					else if (typeMember != nullptr && typeMember->type == Json::kString)
+						quad.object = Typed(text, Expand(typeMember->text, true));
+					else if (literal->type == Json::kBool)
+						quad.object = Typed(text, std::string(ns::kXsd) + "boolean");
+					else if (literal->type == Json::kNumber)
+						quad.object = Typed(text, std::string(ns::kXsd) + (text.find_first_of(".eE") == std::string::npos ? "integer" : "double"));
+					else
+						quad.object = Literal(text);
+					break;
+				}
+				if (value.Find("@list") != nullptr || value.Find("@set") != nullptr) {
+					skipped++;
+					if (error.empty())
+						error = "lists (@list, @set) are not read";
+					return;
+				}
+				const Json* id = value.Find("@id");
+				// (a node object: with its own properties it is a node that is read too; `{"@id": ...}` alone is a reference)
+				if (id != nullptr && id->type == Json::kString)
+					quad.object = NodeTerm(id->text);
+				else
+					quad.object = Blank("j" + std::to_string(++blanks));
+				quads->push_back(quad);
+				if (value.members.size() > (id != nullptr ? 1u : 0u))
+					ReadNode(value, graph, quad.object);
+				return;
+			}
+			case Json::kNull:
+				return;
+		}
+		quads->push_back(quad);
+	}
+
+	void ReadNode(const Json& node, const Term& graph, const Term& knownSubject = Term())
+	{
+		const Json* graphMember = node.Find("@graph");
+		const Json* id = node.Find("@id");
+		Term subject = knownSubject;
+		if (subject.IsEmpty()) {
+			if (id != nullptr && id->type == Json::kString)
+				subject = NodeTerm(id->text);
+			else
+				subject = Blank("j" + std::to_string(++blanks));
+		}
+		if (graphMember != nullptr) {
+			// (a graph object: its nodes belong to the graph that it names, no further)
+			const Term inner = (id != nullptr && id->type == Json::kString) ? NodeTerm(id->text) : graph;
+			ReadGraph(*graphMember, inner);
+			return;
+		}
+		for (const auto& member : node.members) {
+			const std::string& key = member.first;
+			if (key == "@id" || key == "@context")
+				continue;
+			if (key == "@type") {
+				std::vector<const Json*> types;
+				if (member.second.type == Json::kArray)
+					for (const Json& item : member.second.items)
+						types.push_back(&item);
+				else
+					types.push_back(&member.second);
+				for (const Json* item : types) {
+					if (item->type != Json::kString)
+						continue;
+					quads->push_back(MakeQuad(subject, Iri(std::string(ns::kRdf) + "type"), Iri(Expand(item->text, true))));
+					quads->back().graph = graph;
+				}
+				continue;
+			}
+			if (key[0] == '@') {
+				skipped++;
+				continue;
+			}
+			ReadValue(subject, Iri(Expand(key, true)), member.second, graph, "");
+		}
+	}
+
+	void ReadGraph(const Json& list, const Term& graph)
+	{
+		if (list.type == Json::kArray) {
+			for (const Json& item : list.items) {
+				if (item.type == Json::kObject)
+					ReadNode(item, graph);
+			}
+		} else if (list.type == Json::kObject)
+			ReadNode(list, graph);
+	}
+};
+
+}	// namespace detail
+
+/**
+ * Reads JSON-LD (the statements are added to `quads`): the form that WriteJsonLd() writes, and the common forms of other programs (an object or an array of node objects, `@graph`, a
+ * context with prefixes and `@vocab`, `@type`, `@id`, value objects, nested nodes). What it does not read (`@list`, `@set`, remote contexts, `@reverse`...) is skipped and counted.
+ * @return how many parts were skipped, or -1 if it is not JSON (the reason in `error`)
+ */
+inline int
+ParseJsonLd(const std::string& text, std::vector<Quad>* quads, std::string* error = nullptr)
+{
+	detail::Json root;
+	std::string problem;
+	detail::JsonReader reader(text);
+	if (!reader.Read(&root, &problem)) {
+		if (error != nullptr)
+			*error = problem;
+		return -1;
+	}
+	detail::JsonLdReader state;
+	state.quads = quads;
+	const detail::Json* context = root.type == detail::Json::kObject ? root.Find("@context") : nullptr;
+	if (context != nullptr)
+		state.ReadContext(*context);
+	if (root.type == detail::Json::kObject && root.Find("@graph") != nullptr && root.Find("@id") == nullptr)
+		state.ReadGraph(*root.Find("@graph"), Term());
+	else
+		state.ReadGraph(root, Term());
+	if (error != nullptr)
+		*error = state.error;
+	return static_cast<int>(state.skipped);
+}
+
+/** @return true if the text looks like JSON (an object or an array) and not like N-Quads: the first character that is no space says it */
+inline bool
+LooksLikeJson(const std::string& text)
+{
+	for (unsigned char c : text) {
+		if (isspace(c) || c == 0xEF || c == 0xBB || c == 0xBF)	// (a byte order mark)
+			continue;
+		return c == '{' || c == '[';
+	}
+	return false;
 }
 
 }	// namespace rdf

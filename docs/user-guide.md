@@ -23,7 +23,6 @@ a SEN:ID, as a flat list. With the **SEN key (Command)** held, the click opens t
   and not switched off in the Settings), choosing an ontology shows it in its folder. Choosing *Ontologies* itself opens the folder `~/config/settings/sen/ontologies`, which shows the version, description, author and schema of each ontology as its columns (in Akita), and *Update* has the ontologies of the packages
   installed now, which is otherwise done when the server starts and when a package comes or goes.
 - **Graph...** (below Ontologies): the [graph](#the-graph) of the objects and their relations.
-- **Import...** and **Export...**: [take the objects of a context out as RDF, and bring them in](#export-and-import-as-rdf).
 - **Settings**: opens the [settings window](#the-settings-window).
 - **About**, **Restart**, **Restart Akita** (only if Akita is installed) and **Quit**. Restart quits the server and starts it again (it is the way to apply what a new version of the server brings); Restart Akita does what `akita restart` does, to apply a new Akita. Quitting asks first: without the
   server, copies of files keep the SEN:ID of the original, which breaks the lookup by ID. It stays off until you start it again (`sen start`, or the next login).
@@ -73,7 +72,7 @@ connected stand by themselves, so you see at a glance what belongs together: an 
 
 ## Export and import as RDF
 
-**Export...** in the SEN menu writes objects and their relations as RDF (N-Quads, `.nq`): any tool for linked data reads it, and the `gts` tool packs it into a `.gts` file. The window asks what to export,
+**Export...** in the **Context** menu of the Deskbar (below *New...*, where it works on the contexts) writes objects and their relations as RDF: any tool for linked data reads it. The **Format** is **N-Quads** (`.sen.nq`, a statement a line; the `gts` tool packs it into a `.gts` file) or **JSON-LD** (`.sen.jsonld`, the common form on the web: one object for each thing, with the prefixes of the ontologies in its `@context`). `.sen` in the name says that SEN made the file; changing the format changes that suffix of the name in the field. The window asks what to export,
 with options of which one is chosen at a time:
 
 1. **Export from**: the **current context**, or **selected contexts**, a list with a check box for each (a click chooses one, **Shift** and a click a range, **Command** and a click adds or removes one,
@@ -81,10 +80,10 @@ with options of which one is chosen at a time:
 2. **Into**: the file (**Browse...** asks for it).
 
 The file holds the objects of the contexts (the files of their Library and their classifications) with their attributes, **including their annotations** (highlights, comments, bookmarks), and the relations between them; relations to objects that are not part of the export
-are left out, as it says when it is done. The files themselves (a PDF, a movie) are only in it if you tick **Include the content of the files**: then their bytes are copied into a folder beside the export file, named like it with `.files` added (`demo.nq` and `demo.nq.files`; keep the two together), each under the SHA-256 of its bytes, so that identical files are there once. Without the box the export holds only what SEN knows about the files. The box is off by default, because the folder can be large. It also says what the data needs: the **ontologies** and **types** that it
+are left out, as it says when it is done. The files themselves (a PDF, a movie) are only in it if you tick **Include the content of the files**: then their bytes are copied into a folder beside the export file, named like it with `.files` added (`demo.sen.nq` and `demo.sen.nq.files`; keep the two together), each under the SHA-256 of its bytes, so that identical files are there once. Without the box the export holds only what SEN knows about the files. The box is off by default, because the folder can be large. It also says what the data needs: the **ontologies** and **types** that it
 uses (`owl:Ontology`, `rdfs:Class`, with the name of the package that installs the ontology) and where it comes from (a `prov:Activity` with the version of the server and the time).
 
-**Import...** reads such a file. **Import from**: the file. **Into context**: the **current context**, a **selected context** (one of the list), or a **new context**, whose name is suggested from the title in the file or its
+**Import...** (also in the **Context** menu, below *Export...*) reads such a file, N-Quads or JSON-LD (it is told by what the file starts with, not by its name; the JSON-LD of other programs is read when it is made of objects with `@id`, `@type`, prefixes and values, what it has beyond that, such as lists, is left out and said). **Import from**: the file. **Into context**: the **current context**, a **selected context** (one of the list), or a **new context**, whose name is suggested from the title in the file or its
 name. Objects that are there already (the same SEN:ID) are not changed: only attributes that they lack are added, and their bytes stay as they are. A document that is not an object of SEN (a PDF) is made again only if the export brought its content and the folder `.files` is beside the file: the window then shows **Restore the content of the files (N)**, on by default (a file without that folder says so, greyed). The bytes are checked against their SHA-256 on the way, and a file whose bytes are damaged is left out. Restored documents go into the Library of the context itself, not into the folders they were in. A label or topic that has the name of one that is there is that one: what the file says about it goes to it.
 
 Before importing, the window compares the ontologies that the file names with those that are installed: a green mark says **All ontologies available.**, an orange one **2 ontologies missing: people, books**
@@ -144,6 +143,8 @@ The context menu and the File menu have one item for both: **Open** opens the fi
 - **Movies** (Akari, from The Movie Database, TMDB): title, year, duration, genres, links, the poster as the thumbnail; the director, crew and cast as people, each with a **Contribution** relation (role, character, place in the credits). Akari needs a free **TMDB key**: register at themoviedb.org, copy the *API Key* (or the *API Read Access Token*) from *Settings › API* into *Settings › Plugins › Enrich › SEN Akari*.
 
 - **Places and locations** (Spaces, from OpenStreetMap and Wikidata): name, kind, position, address, links and a picture; see [Places and spatial relations](#places-and-spatial-relations).
+
+Enriching a file again makes its relations new: those that the plugin made the last time (their *provenance* says which plugin) are removed first, together with their opposite directions at the other files, and the plugin makes them again from what it finds now. So a relation that is not found any more, or is found under another name, is not kept beside the new one, and nothing is there twice. What you made yourself, or other programs made, stays. If the plugin makes no relation this time (it found nothing, or the services could not be reached) the old ones are put back. This is done when you ask for the enrichment, not when a plugin enriches by itself. Paperboy does the same for the Reference that a paper is a publication of: its authors, institutions and topics are made new, while the links to the other publications of the work stay.
 
 While a plugin works, a **notification** says so (*Enriching movie*, *Enriching book*, *Enriching paper*), and the result (*Movie enriched* with what was found, or why nothing was) takes its place.
 

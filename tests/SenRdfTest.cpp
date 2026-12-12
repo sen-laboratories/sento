@@ -5,6 +5,7 @@
 
 /** Tests of SenRdf.h: terms, the names of attributes as IRIs and N-Quads. Plain C++, no Haiku API. */
 
+#include <algorithm>
 #include "TestHarness.h"
 #include "../src/cpp/include/SenRdf.h"
 
@@ -110,6 +111,67 @@ TEST(AttributeNamesAndTheirIris)
 
 	CHECK_STR(Compact("http://example.org/unknown"), "");
 	CHECK_STR(Compact("http://purl.org/dc/elements/1.1/"), "");
+}
+
+TEST(JsonLdRoundTrip)
+{
+	std::vector<Quad> quads;
+	const Term book = Iri("urn:sen:01ABC");
+	quads.push_back(MakeQuad(book, Iri(std::string(ns::kRdf) + "type"), Iri(std::string(ns::kSen) + "Entity")));
+	quads.push_back(MakeQuad(book, Iri("http://purl.org/dc/elements/1.1/title"), Literal("A \"quoted\"\ntitle \xC3\xA4 \x01")));
+	quads.push_back(MakeQuad(book, Iri("http://purl.org/dc/elements/1.1/title"), Language("Titel", "DE")));
+	quads.push_back(MakeQuad(book, Iri("https://schema.org/numberOfPages"), Typed("12", std::string(ns::kXsd) + "integer")));
+	quads.push_back(MakeQuad(book, Iri("https://schema.org/author"), Iri("urn:sen:02DEF")));
+	quads.push_back(MakeQuad(book, Iri("https://sen-labs.org/ns/attr/SEN:odd name"), Blank("b1")));
+	quads.push_back(MakeQuad(Blank("b1"), Iri("http://example.org/p"), Literal("")));
+	Quad inGraph = MakeQuad(book, Iri("http://example.org/q"), Literal("in a graph"));
+	inGraph.graph = Iri("urn:sen:graph:1");
+	quads.push_back(inGraph);
+
+	const std::string text = WriteJsonLd(quads);
+	CHECK(LooksLikeJson(text));
+	CHECK(text.find("\"dc\": \"http://purl.org/dc/elements/1.1/\"") != std::string::npos);
+	CHECK(text.find("\"dc:title\"") != std::string::npos);
+	CHECK(text.find("\"schema:numberOfPages\"") != std::string::npos);
+	CHECK(!LooksLikeJson("<urn:a> <urn:b> \"c\" ."));
+
+	std::vector<Quad> back;
+	std::string error;
+	CHECK_EQ(ParseJsonLd(text, &back, &error), 0);
+	std::sort(quads.begin(), quads.end());
+	std::sort(back.begin(), back.end());
+	CHECK_EQ(back.size(), quads.size());
+	for (size_t i = 0; i < quads.size() && i < back.size(); i++)
+		CHECK(back[i] == quads[i]);
+}
+
+TEST(ReadForeignJsonLd)
+{
+	const std::string text = "{\"@context\": {\"@vocab\": \"https://schema.org/\", \"dc\": \"http://purl.org/dc/elements/1.1/\"},"
+		"\"@id\": \"http://example.org/a\", \"@type\": \"Book\", \"name\": \"Hamlet\", \"dc:date\": 1603, \"inStock\": true,"
+		"\"author\": {\"@id\": \"http://example.org/w\", \"name\": \"W. S.\"}, \"publisher\": {\"name\": \"Anon\"},"
+		"\"about\": [{\"@id\": \"http://example.org/x\"}, \"plain\"], \"@reverse\": {}}";
+	std::vector<Quad> quads;
+	std::string error;
+	CHECK_EQ(ParseJsonLd(text, &quads, &error), 1);	// (@reverse is left out)
+	bool type = false, name = false, date = false, flag = false, authorName = false, blankName = false, about = false;
+	for (const Quad& quad : quads) {
+		if (quad.predicate.value == std::string(ns::kRdf) + "type" && quad.object.value == "https://schema.org/Book") type = true;
+		if (quad.subject.value == "http://example.org/a" && quad.predicate.value == "https://schema.org/name" && quad.object == Literal("Hamlet")) name = true;
+		if (quad.predicate.value == "http://purl.org/dc/elements/1.1/date" && quad.object == Typed("1603", std::string(ns::kXsd) + "integer")) date = true;
+		if (quad.object == Typed("true", std::string(ns::kXsd) + "boolean")) flag = true;
+		if (quad.subject.value == "http://example.org/w" && quad.object == Literal("W. S.")) authorName = true;
+		if (quad.subject.kind == Kind::kBlank && quad.object == Literal("Anon")) blankName = true;
+		if (quad.predicate.value == "https://schema.org/about" && quad.object == Iri("http://example.org/x")) about = true;
+	}
+	CHECK(type && name && date && flag && authorName && blankName && about);
+
+	// an array of nodes without a context, and a document that is no JSON
+	quads.clear();
+	CHECK_EQ(ParseJsonLd("[{\"@id\": \"urn:a\", \"http://example.org/p\": [\"x\", \"y\"]}]", &quads, &error), 0);
+	CHECK_EQ(quads.size(), static_cast<size_t>(2));
+	CHECK_EQ(ParseJsonLd("{\"@id\": ", &quads, &error), -1);
+	CHECK(!error.empty());
 }
 
 TEST_MAIN()

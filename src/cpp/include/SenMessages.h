@@ -110,6 +110,11 @@ inline constexpr uint32_t kRelationsRemoveAll           = 'SRra';
  *  key::kSourceRef (the file, optional: it is the one that is deleted). Nothing is removed when another file has the ID (a copy that is kept). Needs no answer; kCount of the reply is
  *  the number of references removed. */
 inline constexpr uint32_t kRelationsRemoveReferences    = 'SRrr';
+/** Remove the relations that the sender made of a file (the sets whose provenance is the signature of the program that sends this, or `prov:wasAttributedTo` of the request), at the file and,
+ *  as the opposite direction, at the others, also those that point to the file; read-only sets and those of other programs stay. For a program that makes relations again from what it
+ *  knows now (an enricher) and has to take away what it made before, for an entity that the server does not clear itself because it is not the file that was enriched (the Reference of
+ *  a paper). Request: key::kSourceRef (the file), "types" (strings, relation types: only those; default all). The reply has key::kCount, the number of relations removed. */
+inline constexpr uint32_t kRelationsRemoveMadeBy        = 'SRrb';
 
 // ---- plugins
 /** Enrich files with a plugin (refs: the files; wipe: replace what they have, default true; auto: take the best answer without asking). The server chooses the plugin: the
