@@ -137,3 +137,12 @@ hrev60402 sources (`src/kits/interface/GridLayout.cpp`), seen 2026-12-09. An ite
 `OCCUPIED_GRID_CELL`, `(BLayoutItem*)0x1`, and the public `ItemAt()` returns it, so a `NULL` check passes and using the item crashes. Repro: `grid->AddView(view, 0, 0, 2, 1)`, then
 `grid->ItemAt(1, 0)->View()`. **Workaround:** accept only pointers that are among `BLayout::ItemAt(index)` (`LetFieldsGrow()` in Shoji's `FormColumns.cpp`), or read the cells before anything spans them
 (`ReadFormRows()` in `ShojiTemplateView.cpp`). Not reported upstream (see the notes on contributions).
+
+## 13. `app_server` crashes while it draws a scaled bitmap with transparency
+
+hrev60609, 2026-12-13. The whole desktop stopped, the console Debugger held `app_server`: segmentation violation in
+`BitmapPainterPrivate::BilinearDefault<ColorTypeRgba, DrawModeAlphaOverlay>::DrawToClipRect()`, reading a source pixel outside the bitmap, called through `DrawingEngine::DrawBitmap()`. It happened
+in the graph of SEN at a high zoom while the mouse hovered over relations: `DrawBitmap(bitmap, source, dest, B_FILTER_BITMAP_BILINEAR)` with `B_OP_ALPHA` / `B_PIXEL_ALPHA` / `B_ALPHA_OVERLAY`, a
+72 x 72 `B_RGBA32` bitmap scaled to the size of the node, clipped by the view and drawn again for every hover. The exact sizes and clipping that trigger it are not known (no repro program yet).
+**Workaround:** scale the bitmap in the program to the size it is shown at and draw it unscaled at whole pixels (`GraphView::_Disc()` in sen-core's `GraphWindow.cpp`). Not reported upstream (see the
+notes on contributions).

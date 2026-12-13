@@ -44,8 +44,9 @@ connected stand by themselves, so you see at a glance what belongs together: an 
 **What you see**
 
 - The colour of a dot is its type (the entities, relation types and documents each have their own), its size grows with the number of its relations. The names of the dots with many relations are shown; the others when you zoom in or select something.
+- **Zoomed in**, a dot whose file has a thumbnail (a paper, a book, a person with a photo, an institution with a logo) shows it as a round picture, ringed in the colour of its type. **Preview** switches these off together with the cards.
 - A relation is stored in both directions, so a line has the labels of both ("parent of / child of"). An arrow means that the relation goes only one way.
-- Not shown at first: the classifications and contexts that files are in (they would connect everything), the objects that have no relations, and the ontologies (what defines the types: the meta level of SEN, with their relations). Each can be switched on above the graph.
+- Not shown at first: the classifications and contexts that files are in (they would connect everything) and the objects that have no relations. Each can be switched on above the graph. The ontologies (what defines the types: the meta level of SEN) are not part of the graph.
   The window reads up to 2000 objects; if there are more, the status line says so.
 
 **Working with it**
@@ -57,6 +58,7 @@ connected stand by themselves, so you see at a glance what belongs together: an 
   opens** the file or the folder of the relations, as a double click does. **Preview** above the graph switches the cards off.
 - **Drag** to move the graph, the **mouse wheel** zooms around the pointer (or `+` and `-`), **F** fits all of it into the window again. When you resize the window the graph is fitted again, as long as you have not zoomed or moved it.
 - **Dark** switches between a light and a dark look. It follows the colours of the system until you choose, and then the choice is remembered (the setting `SEN:darkMode` in `~/config/settings/sen/sen.settings`).
+- **Sync with Akita** (above the graph; remembered) keeps the two together. In Akita, select a file and the graph selects and centres it; select several, or only open a folder, and their dots are emphasised and fitted into the window, the others dimmed. In the graph, **click** a dot and Akita opens its folder with the file selected. Akita follows its **single window** setting: with it, the window that you used shows the folder, else each folder has its own window.
 - **The graph is live**: it watches the files of its objects and follows new and removed ones, so an enrichment that makes people shows up while you look. Changes are read after a moment of quiet, and your zoom, position and selection stay. It watches up to 1500 files. If a file that you asked for has no relations (yet) the window says so, and shows it when it gets some.
 
 ![The graph centred on a movie](images/beta5/graph-movie.png)

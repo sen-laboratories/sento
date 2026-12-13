@@ -140,6 +140,15 @@ inline constexpr uint32_t kOpenAllRelationsView   = 'STra';
 inline constexpr uint32_t kOpenRelationsOfType    = 'STro';
 /** ask Tracker (Akita) for the files that are selected in its active window: the reply has them as refs (none if there is no selection) */
 inline constexpr uint32_t kGetSelection           = 'STgs';
+
+// ---- what is open and selected in Akita, for a view that follows it (the graph window): the view observes Akita with BHandler::StartWatching(Akita, kSelectionNotice)
+/** what of the notices of Akita (BHandler::SendNotices): "folder" (ref, the folder of the window that is used), and "refs", the selected files, or, with nothing
+ *  selected, "shown", the files of the folder (the targets of links; at most 2000). Sent when one of these changes. */
+inline constexpr uint32_t kSelectionNotice        = 'STsn';
+/** ask Akita to send the notice now, also if nothing changed (after StartWatching) */
+inline constexpr uint32_t kReportSelection        = 'STsq';
+/** ask Akita to show a file in its folder, selected (refs): a window for each folder, or in the window that is used if Akita browses in a single window */
+inline constexpr uint32_t kShowFile               = 'STsf';
 inline constexpr uint32_t kOpenRelationTargetView = 'STtv';
 
 // ---- applications that manage the types (our FileTypes, see sen::kFileTypesSignature)
@@ -273,6 +282,8 @@ inline constexpr char kUseAkita[]              = "SEN:useAkita";
 inline constexpr char kUseSenFileTypes[]       = "SEN:useFileTypes";
 /** bool in the settings: the windows of SEN that have a dark and a light look (the graph window, for now) are dark (true) or light (false); not there: as the colours of the system are */
 inline constexpr char kDarkMode[]               = "SEN:darkMode";
+/** bool in the settings: the graph follows what is open and selected in Akita, and shows there what is clicked in it; default false */
+inline constexpr char kGraphSync[]              = "SEN:graphSync";
 /** string in the settings: the name of the current context (global if there is none) */
 inline constexpr char kCurrentContext[]        = "SEN:currentContext";
 inline constexpr char kContextPathRef[]        = "SEN:contextPathRef";
