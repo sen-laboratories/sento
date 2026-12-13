@@ -197,6 +197,8 @@ inline constexpr uint32_t kUiOpenOntology = 'SUoo';
 inline constexpr uint32_t kUiOpenType = 'SUot';
 /** have the installer of the ontologies (sen_oni) bring them up to date with the packages now, without waiting for a package to change */
 inline constexpr uint32_t kUiUpdateOntologies = 'SUou';
+/** ask which application opens the entity types that a plugin is the preferred application of (the server asks by itself after the ontologies were installed) */
+inline constexpr uint32_t kUiShowTypeApps = 'SUta';
 
 }	// namespace cmd
 
