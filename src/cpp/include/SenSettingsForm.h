@@ -85,6 +85,8 @@ const char* const kAttrReadOnly		= "readonly";		///< bool: a column of a table (
 const char* const kAttrShows			= "shows";			///< string, of a button (`kind = button`): the name of a `readonly` text field of the same message that is shown right of the button, in the same line, not in a line of its own
 const char* const kAttrStateField	= "state_field";	///< string, of a `readonly` text field: the name of a text field of the same message that says what the text means, `info`, `warning` or `error` (kStateInfo...): the line shows the icon of that alert before the text. The field itself is `hidden`.
 const char* const kAttrDetailField	= "detail_field";	///< string, of a `readonly` text field: the name of a text field of the same message with the longer text, several lines allowed, that is the tool tip of the line (the short text of the field is the status, this is the detail). The field itself is `hidden`.
+const char* const kAttrSelectFirst	= "select_first";	///< bool, of a table: the first row is selected when the form is shown (so that the fields that follow the selection show it)
+const char* const kAttrInvoke		= "invoke";			///< string, of a table: the name of a button that follows the selected row (`beside` the table); a double click on a row presses it
 const char* const kAttrReorderable	= "reorderable";	///< bool, of a table (`kind = table`): the rows can be dragged to another place (or moved with Ctrl and the arrows up and down); the owner gets the whole message, with the array of the rows in the new order
 const char* const kAttrUpdateMsg		= "update_msg";		///< string of four characters (a message command, `what`), of a control that is the source of an update (a table: when another row is selected, or none): it tells its observers with a message of that command, see the master/detail contract below
 const char* const kAttrBindToUpdateMsg	= "bind_to_update_msg";	///< string of four characters, of any control: it listens to the updates of that command and updates itself from them (the detail of a master/detail pair); `field_id` names the part of the message that is meant for it (default: the name of the control)
@@ -138,6 +140,8 @@ const char* const kKindSpinner		= "spinner";		///< a number with buttons for up 
 const char* const kKindRadio		= "radio";			///< the `choices` as radio buttons instead of a menu
 const char* const kKindPopup		= "popup";			///< a text field with a list that follows what is typed (sen::FilterPopUpMenu): the `choices` are the values; other text is accepted unless `allow_custom` is false
 const char* const kKindSecret		= "secret";
+const char* const kKindNote			= "note";			///< a text that only shows, over several lines (a description); without a label it spans the form; it can follow the selected row of a table (`bind_to_update_msg`)
+const char* const kKindLink			= "link";			///< of a column of a table: the value is a web address, shown as a link (the host) that a click opens
 const char* const kKindColor		= "color";
 const char* const kKindButton		= "button";			///< of a field of the type bool: a button with the `label` that tells the owner that it was pressed (the owner sees the field as `true` in a change; it is never stored)
 const char* const kKindTable		= "table";			///< of a field with messages: a table with a row for each message and a column for each of their fields (see ShojiTableControl)

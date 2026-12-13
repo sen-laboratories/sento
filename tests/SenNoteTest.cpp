@@ -50,4 +50,53 @@ TEST(TagsAreTrimmedAndNotTwice)
 	CHECK(SplitTags("").empty());
 }
 
+TEST(PropertiesAreListedInOrder)
+{
+	const auto properties = Properties("---\n# a comment\nTitle: \"A: day\"\ntags:\n  - one\n  - two\nkeywords: [c, d]\nnested:\n  key: value\nmood:\n---\n");
+	CHECK_EQ(properties.size(), 5u);
+	CHECK_STR(properties[0].key, "Title");
+	CHECK_STR(properties[0].value, "A: day");
+	CHECK_STR(properties[1].value, "one, two");
+	CHECK_STR(properties[2].value, "c, d");
+	CHECK(!properties[3].editable);
+	CHECK_STR(properties[4].value, "");
+}
+
+TEST(SetPropertyChangesOnlyItsKey)
+{
+	const std::string front = "---\n# mine\ntitle: One\ntags:\n  - a\nmood: good\n---\n";
+	CHECK_STR(SetProperty(front, "TITLE", "Two: the day"), "---\n# mine\ntitle: \"Two: the day\"\ntags:\n  - a\nmood: good\n---\n");
+	CHECK_STR(SetProperty(front, "tags", "a, #b, A"), "---\n# mine\ntitle: One\ntags: [a, b]\nmood: good\n---\n");
+	CHECK_STR(SetProperty(front, "weather", "rain"), "---\n# mine\ntitle: One\ntags:\n  - a\nmood: good\nweather: rain\n---\n");
+	CHECK_STR(SetProperty("", "mood", ""), "---\nmood:\n---\n");
+	CHECK_STR(SetProperty("", "temperature", "-3"), "---\ntemperature: -3\n---\n");
+	CHECK_STR(SetProperty("", "quote", "\"yes\" I said"), "---\nquote: '\"yes\" I said'\n---\n");
+	// (what is no key is refused)
+	CHECK_STR(SetProperty(front, "a:b", "x"), front);
+	CHECK_STR(SetProperty(front, "  ", "x"), front);
+}
+
+TEST(RemoveAndRenameProperty)
+{
+	const std::string front = "---\ntitle: One\ntags:\n- a\n- b\n---\n";
+	CHECK_STR(RemoveProperty(front, "tags"), "---\ntitle: One\n---\n");
+	CHECK_STR(RemoveProperty(RemoveProperty(front, "tags"), "title"), "");
+	CHECK_STR(RenameProperty(front, "tags", "keywords"), "---\ntitle: One\nkeywords:\n- a\n- b\n---\n");
+	CHECK_STR(RenameProperty(front, "tags", "Title"), front);
+	CHECK_STR(RenameProperty(front, "none", "x"), front);
+}
+
+
+TEST(AKeyMayHaveAColon)
+{
+	const std::string front = "---\nprov:used: \"https://example.org/a\"\nsimple:value\n---\n";
+	CHECK_STR(Fields(front).at("prov:used").at(0), "https://example.org/a");
+	CHECK_STR(Fields(front).at("simple").at(0), "value");
+	CHECK_STR(Properties(front)[0].key, "prov:used");
+	CHECK_STR(Properties(front)[0].value, "https://example.org/a");
+	CHECK(HasProperty(front, "prov:used"));
+	CHECK(!HasProperty(RemoveProperty(front, "prov:used"), "prov:used"));
+}
+
+
 TEST_MAIN()

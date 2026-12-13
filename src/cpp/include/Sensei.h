@@ -34,10 +34,24 @@ inline constexpr uint32_t kNavigate = 'SEnv';
 /** a plugin's reply */
 inline constexpr uint32_t kResult   = 'SErs';
 /**
- * Open the journal entry of a day, made from a template if there is none yet (the notes plugin; sent by the Daily Note item of the SEN menu). Optional: `kind` (string: log,
+ * Open the journal entry of a day, made from a template if there is none yet (the notes plugin; sent by the Add Journal Entry item of the SEN menu). Optional: `kind` (string: log,
  * reflection, plan; default log) and `date` (int64, any time of the day; default now).
  */
 inline constexpr uint32_t kDailyNote = 'SEdn';
+
+/**
+ * Two questions of an editor of a journal entry to the notes plugin, which answers them without changing anything: the plugin knows the templates and how entries are named.
+ * The request has `text` (string: the whole note as the editor has it), `kind` (string) and `date` (string, YYYY-MM-DD) of the entry, `fromKind` and `fromDate` (what they were)
+ * and `reply_to` (BMessenger); the answer is kNoteAnswer with `result` (status).
+ *
+ * kNoteTemplate: the note with the template of `kind` applied; what was written is in it (the headings of the template of `fromKind` are not taken over). The answer has `text`.
+ *
+ * kNoteMoved: the entry has another day or kind now; also `title` and `name` (the file name). The answer has what was made automatically and follows, each only if it
+ * changes: `title`, `name`, `text` (the heading with the date).
+ */
+inline constexpr uint32_t kNoteTemplate = 'SEnt';
+inline constexpr uint32_t kNoteMoved = 'SEnm';
+inline constexpr uint32_t kNoteAnswer = 'SEna';
 
 /**
  * Resolve a dynamic relation between files (a relation type with `SEN:dynamic` that is not a self relation: the spatial relations within, touches...). The server asks the navigator
