@@ -35,7 +35,7 @@ inline constexpr uint32_t kNavigate = 'SEnv';
 inline constexpr uint32_t kResult   = 'SErs';
 /**
  * Open the journal entry of a day, made from a template if there is none yet (the notes plugin; sent by the Add Journal Entry item of the SEN menu). Optional: `kind` (string: log,
- * reflection, plan; default log) and `date` (int64, any time of the day; default now).
+ * reflection, plan, spark; default log) and `date` (int64, any time of the day; default now).
  */
 inline constexpr uint32_t kDailyNote = 'SEdn';
 

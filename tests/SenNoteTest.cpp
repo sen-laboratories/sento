@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "TestHarness.h"
+#include "../src/cpp/include/SenNoteStyle.h"
 #include "../src/cpp/include/SenNoteTemplates.h"
 
 using namespace sen::note;
@@ -111,6 +112,8 @@ TEST(Templates)
 	CHECK_STR(reflection.kind, "reflection");
 	CHECK_STR(reflection.description, "For evenings");
 	CHECK_STR(TemplateOf("n.md", "# x\n").kind, "log");
+	CHECK_STR(TemplateOf("s.md", "---\nkind: spark\n---\n").kind, "spark");
+	CHECK_STR(TemplateFileFor("spark"), "creative-thought.md");
 
 	std::vector<Template> templates = {reflection, TemplateOf("l.md", "# x\n")};
 	templates[0].use = templates[1].use = true;
@@ -124,3 +127,71 @@ TEST(Templates)
 
 
 TEST_MAIN()
+
+TEST(StyleOfFrontMatter)
+{
+	const Style flow = StyleOf("---\ntitle: x\nstyle: { font: \"Courier Prime\", size: 13, background: \"#fbf7ee\" }\n---\n");
+	CHECK_STR(flow.font, "Courier Prime");
+	CHECK(flow.size == 13);
+	CHECK_STR(flow.background, "#fbf7ee");
+	const Style block = StyleOf("---\nstyle:\n  font: Inter, Display\n  face: Italic\n  size: 400\n  background: red\nkind: log\n---\n");
+	CHECK_STR(block.font, "Inter, Display");
+	CHECK_STR(block.face, "Italic");
+	CHECK(block.size == 0);
+	CHECK_STR(block.background, "");
+	// (an editor of properties may quote the whole of it)
+	CHECK_STR(StyleOf("---\nstyle: '{ font: \"Lekton\" }'\n---\n").font, "Lekton");
+	CHECK(StyleOf("---\ntitle: x\n---\n").IsEmpty());
+	CHECK(StyleOf("").IsEmpty());
+}
+
+TEST(SetStyleChangesOnlyItsLine)
+{
+	Style style;
+	style.font = "Patrick Hand";
+	style.size = 16;
+	const std::string front = "---\ntitle: x\nstyle:\n  font: Inter\nkind: log\n---\n";
+	CHECK_STR(SetStyle(front, style), "---\ntitle: x\nstyle: { font: \"Patrick Hand\", size: 16 }\nkind: log\n---\n");
+	CHECK_STR(SetStyle(front, Style()), "---\ntitle: x\nkind: log\n---\n");
+	CHECK(StyleOf(SetStyle("", style)) == style);
+	CHECK_STR(SetStyle("", Style()), "");
+}
+
+TEST(TemplateRulesRoundTrip)
+{
+	const std::vector<TemplateRule> rules = ParseTemplateRules("plan-day.md|morning|| ;; log.md|sometimes|Work|Vienna ;; |day|| ;; ../x.md|||");
+	CHECK(rules.size() == 2);
+	CHECK_STR(rules[1].when, "");
+	CHECK_STR(TemplateRulesLine(rules), "plan-day.md|morning|| ;; log.md||Work|Vienna");
+
+	// the rules that the journal starts with, until the settings say something about them
+	CHECK(TemplateRulesOf("front_matter = yes\n").size() == 4);
+	CHECK(TemplateRulesOf("rules =\n").empty());
+	CHECK_STR(TemplateRulesLine(TemplateRulesOf("")),
+		"plan-day.md|morning|| ;; log-productivity.md|day|| ;; reflection-evening.md|evening|| ;; creative-thought.md|||");
+}
+
+TEST(FirstRuleThatFitsWins)
+{
+	std::vector<Template> templates(3);
+	templates[0].name = "plan.md";
+	templates[1].name = "log.md";
+	templates[2].name = "evening.md";
+	const std::vector<TemplateRule> rules = ParseTemplateRules(
+		"gone.md||| ;; log.md||Work|AT ;; plan.md|morning|| ;; evening.md|night||");
+	Moment moment;
+	moment.hour = 5;
+	moment.context = "default";
+	moment.country = "AT";
+	CHECK_STR(TemplateByRules(rules, templates, moment), "plan.md");
+	moment.hour = 11;
+	CHECK_STR(TemplateByRules(rules, templates, moment), "");
+	moment.hour = 2;
+	CHECK_STR(TemplateByRules(rules, templates, moment), "evening.md");
+	moment.context = "work";
+	CHECK_STR(TemplateByRules(rules, templates, moment), "log.md");
+	moment.placeKnown = false;
+	bool unsure = false;
+	CHECK_STR(TemplateByRules(rules, templates, moment, &unsure), "");
+	CHECK(unsure);
+}

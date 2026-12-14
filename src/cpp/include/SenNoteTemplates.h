@@ -40,7 +40,7 @@ struct TemplateChoice {
 
 struct Template {
 	std::string name;			///< the file name, `log-productivity.md`
-	std::string kind = "log";	///< `log`, `reflection` or `plan`
+	std::string kind = "log";	///< `log`, `reflection`, `plan` or `spark`
 	std::string description;	///< what it is for, from its front matter
 	bool use = false;
 };
@@ -49,7 +49,11 @@ struct Template {
 inline std::string
 TemplateFileFor(const std::string& kind)
 {
-	return kind == "reflection" ? "reflection-evening.md" : (kind == "plan" ? "plan-day.md" : "log-productivity.md");
+	if (kind == "reflection")
+		return "reflection-evening.md";
+	if (kind == "plan")
+		return "plan-day.md";
+	return kind == "spark" ? "creative-thought.md" : "log-productivity.md";
 }
 
 /** what a person reads: `log-productivity.md` -> `Log productivity` */
@@ -66,10 +70,12 @@ TemplateLabel(const std::string& name)
 	return label;
 }
 
-/** the value of a key of a settings file (`key = value` lines, `#` starts a comment); the last line of a key counts */
+/** the value of a key of a settings file (`key = value` lines, `#` starts a comment); the last line of a key counts. @p found: whether there is such a line */
 inline std::string
-SettingValue(const std::string& settings, const std::string& key)
+SettingValue(const std::string& settings, const std::string& key, bool* found = nullptr)
 {
+	if (found != nullptr)
+		*found = false;
 	std::string value;
 	for (size_t from = 0; from < settings.size();) {
 		size_t next = 0;
@@ -77,8 +83,11 @@ SettingValue(const std::string& settings, const std::string& key)
 		from = next;
 		line = line.substr(0, line.find('#'));
 		const size_t equals = line.find('=');
-		if (equals != std::string::npos && detail::Trimmed(line.substr(0, equals)) == key)
+		if (equals != std::string::npos && detail::Trimmed(line.substr(0, equals)) == key) {
 			value = detail::Trimmed(line.substr(equals + 1));
+			if (found != nullptr)
+				*found = true;
+		}
 	}
 	return value;
 }
@@ -128,7 +137,7 @@ ArrangeTemplates(const std::vector<TemplateChoice>& stored, const std::vector<st
 		if (there(each.name) && !listed(each.name))
 			list.push_back(each);
 	}
-	for (const char* kind : {"log", "reflection", "plan"}) {
+	for (const char* kind : {"log", "reflection", "plan", "spark"}) {
 		const std::string name = TemplateFileFor(kind);
 		if (there(name) && !listed(name))
 			list.push_back({name, true});
@@ -154,10 +163,150 @@ TemplateOf(const std::string& name, const std::string& text)
 		return hit == fields.end() || hit->second.empty() ? std::string() : hit->second.front();
 	};
 	const std::string kind = first("kind");
-	if (kind == "reflection" || kind == "plan")
+	if (kind == "reflection" || kind == "plan" || kind == "spark")
 		result.kind = kind;
 	result.description = first("description");
 	return result;
+}
+
+/**
+ * A rule of the selection of templates: what a person who asks for an entry (and names no template) gets while it fits. An empty condition fits always. The first rule that
+ * fits wins; without one the default template is used. The settings have them in one line: `rules = plan-day.md|morning|| ;; log.md|day|Work|Vienna`.
+ */
+struct TemplateRule {
+	std::string templateName;
+	std::string when;			///< a time of day: `morning`, `day`, `evening`, `night`
+	std::string context;		///< the name of a context
+	std::string place;			///< a city, or a country (its two letters)
+};
+
+/** what a rule is compared with */
+struct Moment {
+	int hour = 12;
+	std::string context;
+	std::string city;
+	std::string country;
+	bool placeKnown = true;		///< false: where the machine is was not asked for
+};
+
+/** the hours of a time of day: from the first to before the second (the night goes over midnight); false if @p when names none */
+inline bool
+HoursOf(const std::string& when, int* from, int* to)
+{
+	static const struct { const char* name; int from; int to; } kTimes[] = {{"morning", 5, 11}, {"day", 11, 17}, {"evening", 17, 23}, {"night", 23, 5}};
+	for (const auto& each : kTimes) {
+		if (when == each.name) {
+			*from = each.from;
+			*to = each.to;
+			return true;
+		}
+	}
+	return false;
+}
+
+inline std::vector<TemplateRule>
+ParseTemplateRules(const std::string& line)
+{
+	std::vector<TemplateRule> rules;
+	for (size_t from = 0; from < line.size();) {
+		size_t to = line.find(";;", from);
+		if (to == std::string::npos)
+			to = line.size();
+		const std::string text = line.substr(from, to - from);
+		from = to + 2;
+		std::vector<std::string> parts;
+		for (size_t at = 0; at <= text.size();) {
+			size_t bar = text.find('|', at);
+			if (bar == std::string::npos)
+				bar = text.size();
+			parts.push_back(detail::Trimmed(text.substr(at, bar - at)));
+			at = bar + 1;
+		}
+		parts.resize(4);
+		int start, end;
+		TemplateRule rule{parts[0], HoursOf(parts[1], &start, &end) ? parts[1] : std::string(), parts[2], parts[3]};
+		if (!rule.templateName.empty() && rule.templateName.find('/') == std::string::npos && rule.templateName[0] != '.')
+			rules.push_back(rule);
+	}
+	return rules;
+}
+
+/** a condition as the line of the settings can hold it */
+inline std::string
+RuleText(const std::string& text)
+{
+	std::string result;
+	for (const char c : text) {
+		if (c != '|' && c != ';' && c != '#' && c != '\n' && c != '\r')
+			result += c;
+	}
+	return result;
+}
+
+inline std::string
+TemplateRulesLine(const std::vector<TemplateRule>& rules)
+{
+	std::string line;
+	for (const TemplateRule& each : rules) {
+		line += (line.empty() ? "" : " ;; ") + RuleText(each.templateName) + "|" + RuleText(each.when) + "|" + RuleText(each.context) + "|"
+			+ RuleText(each.place);
+	}
+	return line;
+}
+
+/** the rules that the journal starts with: a plan in the morning, a log by day, a reflection in the evening, else a creative thought */
+inline std::vector<TemplateRule>
+DefaultTemplateRules()
+{
+	return ParseTemplateRules("plan-day.md|morning|| ;; log-productivity.md|day|| ;; reflection-evening.md|evening|| ;; creative-thought.md|||");
+}
+
+/** the rules of the settings; the ones that the journal starts with if it says nothing about them (a line without a rule: none) */
+inline std::vector<TemplateRule>
+TemplateRulesOf(const std::string& settings)
+{
+	bool found = false;
+	const std::string line = SettingValue(settings, "rules", &found);
+	return found ? ParseTemplateRules(line) : DefaultTemplateRules();
+}
+
+/** the same text, letters told apart by no case (those of ASCII) */
+inline bool
+SameText(const std::string& a, const std::string& b)
+{
+	return detail::SameKey(a, b);
+}
+
+/**
+ * The template of the first rule that fits @p moment; empty if none does. Rules of a template that @p templates does not have are left out. A rule that asks for a place
+ * while it is not known cannot be told: then nothing is answered and @p unsure is set.
+ */
+inline std::string
+TemplateByRules(const std::vector<TemplateRule>& rules, const std::vector<Template>& templates, const Moment& moment, bool* unsure = NULL)
+{
+	if (unsure != NULL)
+		*unsure = false;
+	for (const TemplateRule& rule : rules) {
+		if (std::none_of(templates.begin(), templates.end(), [&rule](const Template& each) { return each.name == rule.templateName; }))
+			continue;
+		int from, to;
+		if (HoursOf(rule.when, &from, &to)
+			&& !(from < to ? moment.hour >= from && moment.hour < to : moment.hour >= from || moment.hour < to))
+			continue;
+		if (!rule.context.empty() && !SameText(rule.context, moment.context))
+			continue;
+		if (!rule.place.empty()) {
+			if (!moment.placeKnown) {
+				if (unsure != NULL)
+					*unsure = true;
+				return std::string();
+			}
+			if (!SameText(rule.place, moment.city) && !SameText(rule.place, moment.country))
+				continue;
+		}
+		return rule.templateName;
+	}
+	return std::string();
 }
 
 /**
@@ -246,14 +395,29 @@ TemplateNames()
 	return names;
 }
 
-/** the templates there are, in the order of the settings, and the name of the default one (`default_template`, see DefaultTemplateName()) */
-inline std::vector<Template>
-LoadTemplates(std::string* defaultName = NULL)
+/** the text of the settings of the journal */
+inline std::string
+NoteSettingsText()
 {
 	std::string settings;
 	BPath path;
 	if (find_directory(B_USER_SETTINGS_DIRECTORY, &path) == B_OK && path.Append("sen/notes/notes.settings") == B_OK)
 		ReadSmallFile(path.Path(), &settings);
+	return settings;
+}
+
+/** the rules of the selection of templates */
+inline std::vector<TemplateRule>
+LoadTemplateRules()
+{
+	return TemplateRulesOf(NoteSettingsText());
+}
+
+/** the templates there are, in the order of the settings, and the name of the default one (`default_template`, see DefaultTemplateName()) */
+inline std::vector<Template>
+LoadTemplates(std::string* defaultName = NULL)
+{
+	const std::string settings = NoteSettingsText();
 	std::vector<Template> templates;
 	for (const TemplateChoice& choice : ArrangeTemplates(ParseTemplateList(SettingValue(settings, "templates")), TemplateNames())) {
 		std::string text;

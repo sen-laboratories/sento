@@ -78,6 +78,7 @@ const char* const kAttrOrder		= "order";			///< int32: the place among the field
 const char* const kAttrRestart		= "restart";		///< bool: a change takes effect when the program is started again
 const char* const kAttrHidden		= "hidden";			///< bool: not shown
 const char* const kAttrGroup		= "group";			///< string: fields that follow each other (by `order`) and name the same group stand in a box with that title; a field that stands beside another needs none
+const char* const kAttrSubgroup		= "subgroup";		///< string: fields of a `group` that follow each other and name the same subgroup stand in a box with that title inside the box of the group
 const char* const kAttrLink			= "link";			///< string, of a button (`kind = button`) that is not bound to a master: a link button with a fixed address (a `Get key...` to the sign-up page of a service): pressing it opens the address, the owner is not asked
 const char* const kAttrEnabledWhen	= "enabled_when";	///< string `key=value`: the control is enabled only while the field `key` of the same message has this value; `&` joins conditions (all hold), `|` alternatives (one holds): `mode=custom&flag=true|mode=other`; `key!=value` holds while it has another value (`api_key!=`: while a key is there, also while it is typed)
 const char* const kAttrList			= "list";			///< bool: the field is a list (edited in a list) also with one value or none
@@ -95,7 +96,14 @@ const char* const kAttrAllowCustom	= "allow_custom";	///< bool, of a `popup` fie
 const char* const kAttrAllowMultiple	= "allow_multiple";	///< bool, of a `popup` field: several values at once (default false; kept for later, the list offers one)
 const char* const kAttrAction		= "action";			///< bool, of a column of a table with `kind = link`: the cell shows its own text as a link, and a click on it is told to the owner (kAction with the path of the cell) instead of opening an address
 const char* const kAttrIcon			= "icon";			///< string, of a button (`kind = button`): a MIME type whose icon the button shows before its label
-const char* const kAttrBeside		= "beside";			///< string, of a button (`kind = button`) or of a text field: the name of another field of the same message: it stands in the line of that field instead of in a line of its own. A button: at the right end of the line of a text field, or in the column of the controls in the line of the label of a table; a text field: in the column of the controls, in the line of a check box (the check box, then the field)
+const char* const kAttrRowOf		= "row_of";			///< string, of a button (`kind = button`): the name of a table of the same message: the button acts on its selected row (the path of the action is the row and the name of the button, `templates_02.preview`); nothing happens without one
+const char* const kAttrNewButton		= "new_button";		///< string, of a table: the name of a button of the same message that adds a row (mostly `+`, `beside` the table): Insert, `+` and New of the context menu press it
+const char* const kAttrDeleteButton	= "delete_button";	///< string, of a table: the name of a button with `row_of` the table that removes the selected row (mostly a minus): Delete, Backspace, `-` and Delete of the context menu press it
+const char* const kAttrPreviewText	= "preview_text";	///< string, of a `preview` button: the field of the rows of the `row_of` table that has the text of the preview (a master/detail part, `value`)
+const char* const kAttrPreviewFont	= "preview_font";	///< string, of a `preview` button: the field of the rows with the font (`family|style|size`)
+const char* const kAttrPreviewColor	= "preview_color";	///< string, of a `preview` button: the field of the rows with the background colour (`#rrggbb`, else the usual one)
+const char* const kAttrConfirmText	= "confirm_text";	///< string, of a button with `row_of`: the field of the rows (a part with a `value`) whose text, when it has one, is asked before the button is pressed (Cancel, or the button's label)
+const char* const kAttrBeside		= "beside";			///< string, of a button (`kind = button`), of a font or of a text field: the name of another field of the same message: it stands in the line of that field instead of in a line of its own. A button: at the right end of the line of a text field, or in the column of the controls in the line of the label of a table; a text field: in the column of the controls, in the line of a check box (the check box, then the field)
 const char* const kAttrBusyField		= "busy_field";		///< string, of a column of a table: the name of a bool field of the same row; while it is true the cell shows a spinner before its text (the service that is asked now)
 const char* const kAttrColumnLabels	= "column_labels";	///< strings: the titles of the two columns of `kind = properties` (else "Name" and "Value")
 
@@ -145,7 +153,9 @@ const char* const kKindSecret		= "secret";
 const char* const kKindNote			= "note";			///< a text that only shows, over several lines (a description); without a label it spans the form; it can follow the selected row of a table (`bind_to_update_msg`)
 const char* const kKindLink			= "link";			///< of a column of a table: the value is a web address, shown as a link (the host) that a click opens
 const char* const kKindColor		= "color";
+const char* const kKindFont			= "font";			///< a font and its size with a line of text that shows them: the value is `family|style|size` (empty parts: those of the program); the `choices` are the families that are suggested, offered first if they are installed
 const char* const kKindButton		= "button";			///< of a field of the type bool: a button with the `label` that tells the owner that it was pressed (the owner sees the field as `true` in a change; it is never stored)
+const char* const kKindPreview		= "preview";		///< of a field of the type bool: a button with `row_of` that opens a read-only window with the text of the selected row in its font and colour; the window follows the selection and what is changed. The owner is not told.
 const char* const kKindTable		= "table";			///< of a field with messages: a table with a row for each message and a column for each of their fields (see ShojiTableControl)
 const char* const kKindProperties	= "properties";		///< of a message: a table with a row for each of its fields, the name and the value
 
