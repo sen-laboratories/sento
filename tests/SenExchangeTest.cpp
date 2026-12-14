@@ -323,7 +323,7 @@ TEST(OntologiesTypesAndOriginAreWrittenAndRead)
 	books.description = "Books and their authors";
 	books.source = "https://example.org/sen-books.yaml";
 	books.package = "sen_ontology_books";
-	books.requires = {"core"};
+	books.dependencies = {"core"};
 	Ontology core;
 	core.name = "core";
 	core.version = "0.1.0";
@@ -354,8 +354,8 @@ TEST(OntologiesTypesAndOriginAreWrittenAndRead)
 	CHECK_STR(back.ontologies[0].name, "books");
 	CHECK_STR(back.ontologies[0].package, "sen_ontology_books");
 	CHECK_STR(back.ontologies[0].source, "https://example.org/sen-books.yaml");
-	CHECK_EQ(back.ontologies[0].requires.size(), static_cast<size_t>(1));
-	CHECK_STR(back.ontologies[0].requires[0], "core");
+	CHECK_EQ(back.ontologies[0].dependencies.size(), static_cast<size_t>(1));
+	CHECK_STR(back.ontologies[0].dependencies[0], "core");
 	CHECK_EQ(back.types.size(), static_cast<size_t>(2));
 	CHECK_STR(back.types[0].mimeType, "entity/x-vnd.sen-labs.entity.book");
 	CHECK_STR(back.types[0].ontology, "books");
