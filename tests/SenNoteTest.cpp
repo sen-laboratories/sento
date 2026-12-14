@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "TestHarness.h"
-#include "../src/cpp/include/SenNote.h"
+#include "../src/cpp/include/SenNoteTemplates.h"
 
 using namespace sen::note;
 
@@ -96,6 +96,30 @@ TEST(AKeyMayHaveAColon)
 	CHECK_STR(Properties(front)[0].value, "https://example.org/a");
 	CHECK(HasProperty(front, "prov:used"));
 	CHECK(!HasProperty(RemoveProperty(front, "prov:used"), "prov:used"));
+}
+
+
+TEST(Templates)
+{
+	CHECK_STR(TemplateLabel("log-productivity.md"), "Log productivity");
+	CHECK_STR(TemplateLabel("my_week.md"), "My week");
+	const std::string settings = "templates = week.md, -plan-day.md, ../x.md\ndefault_template = week.md # mine\n";
+	CHECK_STR(TemplateListLine(ParseTemplateList(SettingValue(settings, "templates"))), "week.md, -plan-day.md");
+	CHECK_STR(SettingValue(settings, "default_template"), "week.md");
+	CHECK_STR(SettingValue(settings, "file_name"), "");
+	const Template reflection = TemplateOf("r.md", "---\nkind: reflection\ndescription: \"For evenings\"\n---\n# x\n");
+	CHECK_STR(reflection.kind, "reflection");
+	CHECK_STR(reflection.description, "For evenings");
+	CHECK_STR(TemplateOf("n.md", "# x\n").kind, "log");
+
+	std::vector<Template> templates = {reflection, TemplateOf("l.md", "# x\n")};
+	templates[0].use = templates[1].use = true;
+	// (the one that is set, else the first log in use, else the first in use)
+	CHECK_STR(DefaultTemplateName(templates, "r.md"), "r.md");
+	CHECK_STR(DefaultTemplateName(templates, "gone.md"), "l.md");
+	templates[1].use = false;
+	CHECK_STR(DefaultTemplateName(templates, ""), "r.md");
+	CHECK_STR(DefaultTemplateName({}, ""), "");
 }
 
 

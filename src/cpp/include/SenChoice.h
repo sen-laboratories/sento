@@ -52,7 +52,7 @@ struct Candidate {
 	BString	subtitle;	///< who and when ("Andy Hunt, Dave Thomas - 1999")
 	BString	detail;		///< a line more ("ISBN 0201616221 - 352 pages - English")
 	BString	source;		///< where it comes from ("OpenLibrary", "arXiv"): several sources can be mixed in one list
-	float	score;		///< how good it is, from 0 to 1: the list is sorted by it, the best first, and it is shown as a bar
+	float	score;		///< how good it is, from 0 to 1: the list is sorted by it, the best first, and it is shown as a bar; below 0: there is no score (a plain choice)
 	BString	imageUrl;	///< a picture of it (a photo of the person, a cover): not empty gives the row room for one; it is loaded after the window is shown (see ImageLoader)
 };
 
@@ -202,14 +202,16 @@ public:
 		owner->SetHighColor(dimmed);
 		owner->DrawString(source.String(), BPoint(right - plain.StringWidth(source.String()), frame.top + margin + ceilf(height.ascent)));
 
-		const float score = std::max(0.0f, std::min(1.0f, fCandidate.score));
-		BRect bar(right - barWidth, frame.top + margin + line + 3, right, frame.top + margin + line + 3 + 6);
-		owner->SetHighColor(mix_color(text, background, 60));
-		owner->StrokeRect(bar);
-		BRect filled(bar.left + 1, bar.top + 1, bar.left + 1 + (bar.Width() - 2) * score, bar.bottom - 1);
-		owner->SetHighColor(ui_color(B_CONTROL_HIGHLIGHT_COLOR));
-		if (score > 0)
-			owner->FillRect(filled);
+		const float score = std::min(1.0f, fCandidate.score);
+		if (score >= 0) {
+			BRect bar(right - barWidth, frame.top + margin + line + 3, right, frame.top + margin + line + 3 + 6);
+			owner->SetHighColor(mix_color(text, background, 60));
+			owner->StrokeRect(bar);
+			BRect filled(bar.left + 1, bar.top + 1, bar.left + 1 + (bar.Width() - 2) * score, bar.bottom - 1);
+			owner->SetHighColor(ui_color(B_CONTROL_HIGHLIGHT_COLOR));
+			if (score > 0)
+				owner->FillRect(filled);
+		}
 
 		// a line between the rows
 		owner->SetHighColor(tint_color(background, B_DARKEN_1_TINT));
