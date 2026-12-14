@@ -136,7 +136,7 @@ struct Ontology {
 	std::string				description;
 	std::string				source;			///< the schema it is made from (an IRI)
 	std::string				package;		///< what installs it (`sen_ontology_people`)
-	std::vector<std::string> requires;		///< names of ontologies that it builds on
+	std::vector<std::string> dependencies;	///< names of ontologies that it builds on
 };
 
 /** A type that the data uses, with the ontology that defines it. */
@@ -315,9 +315,9 @@ AddMetadata(std::vector<rdf::Quad>* quads, const Dataset& dataset)
 			quads->push_back(MakeQuad(node, P(meta::kDcterms + "source"), P(ontology->source)));
 		if (!ontology->package.empty())
 			quads->push_back(MakeQuad(node, P(meta::kPackage), rdf::Literal(ontology->package)));
-		std::vector<std::string> requires = ontology->requires;
-		std::sort(requires.begin(), requires.end());
-		for (const std::string& name : requires)
+		std::vector<std::string> dependencies = ontology->dependencies;
+		std::sort(dependencies.begin(), dependencies.end());
+		for (const std::string& name : dependencies)
 			quads->push_back(MakeQuad(node, P(meta::kDcterms + "requires"), P(meta::kOntologyIri + name)));
 	}
 
@@ -513,7 +513,7 @@ ReadMetadata(const std::string& iri, const std::vector<const rdf::Quad*>& statem
 			if (quad->predicate.value == meta::kDcterms + "source")
 				ontology.source = quad->object.value;
 			else if (quad->predicate.value == meta::kDcterms + "requires")
-				ontology.requires.push_back(objectName(quad->object.value, meta::kOntologyIri));
+				ontology.dependencies.push_back(objectName(quad->object.value, meta::kOntologyIri));
 		}
 		if (!ontology.name.empty())
 			dataset->ontologies.push_back(ontology);
