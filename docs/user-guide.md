@@ -135,13 +135,17 @@ What SEN or a plugin makes new, such as the people of the authors of a paper, th
 
 The context menu and the File menu have one item for both: **Open** opens the files with their preferred application. Hold **Shift** when you open the menu, or press it while the menu is open (as for *Enrich*), and it shows **Open with...** instead: choosing it asks for the application (with the choice to make it the preferred one), and its submenu lists the applications that can open the files, as before. (*Enrich* works the same way: with Shift it is *Enrich (Overwrite)*.) The keys **Command+O** and **Command+Control+O** do not change.
 
+### Which application opens a type
+
+When an ontology or a plugin is installed, Haiku can make the **plugin** the preferred application of a type, so that double-clicking such a file would start a plugin that shows nothing. SEN then opens the window **Preferred applications** with the types concerned. Click the middle column (or press Space) to choose the application that opens a type, Shoji for example; *(automatic)* leaves the choice to the system. **Apply** sets your choices, *Keep as they are* changes nothing. The window opens by itself, and only when there is something to decide.
+
 ## Enriching a file
 
 *Enrich* in the context menu of Akita (with **Shift**, *Enrich (Overwrite)*, which replaces what the file has) asks the plugins that know the file's type to look it up:
 
 - **PDFs of scientific papers** (Paperboy): the attributes of the paper from OpenAlex, arXiv, Semantic Scholar and DBLP, and the authors as people.
-- **Books** (BERT, from OpenLibrary): the attributes, the cover as the thumbnail, the authors as people.
-- **Movies** (Akari, from The Movie Database, TMDB): title, year, duration, genres, links, the poster as the thumbnail; the director, crew and cast as people, each with a **Contribution** relation (role, character, place in the credits). Akari needs a free **TMDB key**: register at themoviedb.org, copy the *API Key* (or the *API Read Access Token*) from *Settings › API* into *Settings › Plugins › Enrich › SEN Akari*.
+- **Books** (BERT, from OpenLibrary): the attributes, the cover as the thumbnail, the authors as people, and the subjects of the book as **Topics** of the current context.
+- **Movies** (Akari, from The Movie Database, TMDB): title, year, duration, genres, links, the poster as the thumbnail; the director, crew and cast as people, each with a **Contribution** relation (role, character, place in the credits); the genres become **Topics** as well (*Make topics of the genres* in the settings of Akari), shared with the books and papers about the same subject. Akari needs a free **TMDB key**: register at themoviedb.org, copy the *API Key* (or the *API Read Access Token*) from *Settings › API* into *Settings › Plugins › Enrich › SEN Akari*.
 
 - **Places and locations** (Spaces, from OpenStreetMap and Wikidata): name, kind, position, address, links and a picture; see [Places and spatial relations](#places-and-spatial-relations).
 
@@ -158,6 +162,31 @@ If several candidates are found, a window asks which one is yours (unless you sw
 ![Contributions of a movie: role, character, place in the credits, provenance](images/beta5/akari-contributions.png)
 
 A person who has more than one Contribution to a movie (a director who is also a producer) is listed once for each, and then the entries are named by their role: *Ang Lee (Director)*, *Ang Lee (Producer)*. The **Provenance** column of a relation says which program made it. A related file that has been deleted keeps its entry in the window, with the **broken-link icon** of Haiku, and shows in the *Open related* menus as a disabled entry (*Missing file*, or the name the relation knew).
+
+## Retracted, corrected and replaced papers
+
+A paper can be withdrawn or corrected long after you saved it. When Paperboy enriches a paper it asks **Crossref**, which includes the findings of **Retraction Watch**, what was published about its DOI since (*Check for retractions and corrections* in the settings of Paperboy, on by default). If there is something, the notification says so first: *This work was retracted*, *was corrected*, *has a newer version* or *has an expression of concern*.
+
+- The **status** of the work (retracted, expression of concern, superseded, corrected) is written to the paper and to its Reference, in the attribute **Status** (`bibo:status`). You can show it as a column and search for it.
+- The notice itself becomes a Reference of its own, related to the work: **Retraction** (*retracts* / *retracted by*), **Revision** (*updates* / *updated by*, with what the publisher calls it) or **Supersession** (*supersedes* / *superseded by*). *Open related...* at either of the two leads to the other.
+- A retracted work is shown as **"... (retracted)"**: its Reference file is named so, and menus and relation folders say it of any file whose status is *retracted*. The title itself carries no mark.
+- The Reference of a retraction notice is called after the work, without the publisher's "Retraction:" in front: the relation says that already.
+- **Shoji** lays a *Retracted* stamp across the picture of a retracted work.
+- A work **that a paper cites** and that was retracted is listed as *(retracted)* in the citations (this is asked from OpenAlex).
+
+![A retracted work in Shoji](images/beta11/shoji-retracted-paper.png)
+
+The status is looked up at the time of enriching. Enrich a paper again to ask once more.
+
+## What a work is based on
+
+A film can be based on a novel or a play. The relation **Adaptation** (*based on*; seen from the original, *adapted as*) connects them. It comes with the optional ontology *Creative work* and the plugin **Hashi**, which asks [Wikidata](https://www.wikidata.org).
+
+Choose **Open related... > Adaptation** at a film or a book. Hashi does not guess from the title: it follows the addresses of the work (*Same As*), which Akari writes for a film and BERT for a book, so **enrich the file first**. What Wikidata knows is listed, also works that you don't have as a file yet.
+
+![Open related > Adaptation at a film](images/beta11/akita-open-related-adaptation.png)
+
+Choosing such an entry, or opening the folder of the relation, makes the work: a Book or a Movie in the [Library](#the-library), with its title, year of publication and addresses (*Enrich* fills in the rest). A work that is a file already is used as it is. From then on the original shows the adaptations that you have as *adapted as*. If you delete such a work for good (empty the Trash), it is offered again. Plays, radio plays, operas and video games have types of their own.
 
 ## Places and spatial relations
 
