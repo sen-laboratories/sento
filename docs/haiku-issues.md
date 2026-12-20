@@ -165,3 +165,14 @@ minutes was fine, the crash came in a later run. Not reproducible on demand, the
 **Workaround:** draw a stretched bitmap whole (`DrawBitmap(bitmap, bitmap->Bounds(), Bounds(), B_FILTER_BITMAP_BILINEAR)`, never a part of it, and no source rectangle that is not the whole bitmap);
 draw parts only at 1:1 (`DrawBitmap(bitmap, part, part)` has no scaler). Both crashes are a read outside the source bitmap in the scaler of `BitmapPainter` for rectangles that the clipping cuts; to be
 fixed in the app_server of SENryu and RenkuOS (look at how `BitmapPainter::Draw()` rounds the source rectangle against the clip rectangle). Not reported upstream (see the notes on contributions).
+
+## 16. The ffmpeg media plugin cannot write an audio track (`BMediaFile` / `BMediaTrack::WriteFrames()`)
+
+hrev60659, 2026-12-20 (the ffmpeg plugin of that nightly: libavcodec 6). Video works (MPEG-4, Theora and MJPEG in Matroska, AVI and Ogg: `get_next_encoder()` lists them and `WriteFrames()` writes them), audio does not.
+Repro: a 40-line program that finds a writable file format with `get_next_file_format()`, an encoder with `get_next_encoder(&cookie, &format, &rawAudio, &encodedAudio, &info, &in, &out)` for a raw 16 bit or float
+stereo 44100 Hz input (`channel_mask` 3, `valid_bits` set), `CreateTrack()`, `CommitHeader()` and then `WriteFrames()` of 1024..4096 frames: **AAC and AC-3** (Matroska, AVI, MPEG) fail with "Initialization failed" at the
+first write (`AVCodecEncoder::_OpenCodecIfNeeded()` cannot open the codec: the native encoders of ffmpeg want planar float, `AVCodecEncoder::SetUp()` hands them the interleaved format of the input and does not convert);
+**FLAC** fails at `CommitHeader()` (Matroska: "General system error") or after the first frames (AVI, WAV), **PCM** (WAV, Matroska) fails at the first write with "General system error", Ogg audio says
+"No extradata present". So no audio track can be written through the Media Kit at the moment. **Workaround:** SEN Flow writes the music of a film as a WAV file of its own (`WaveWriter`, `src/flow/FlowWave.cpp` in sen-core)
+beside the video and leaves the muxing to `ffmpeg` on the Mac (`ffmpeg -i film.mkv -i film.wav -c:v copy -c:a aac film-with-sound.mkv`). To be fixed in `AVCodecEncoder` (convert to the sample format that the codec
+lists in `sample_fmts` with libswresample, and open the codec when the header is committed so that the extradata exists). Not reported upstream (see the notes on contributions).
