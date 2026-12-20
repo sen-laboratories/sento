@@ -152,3 +152,16 @@ notes on contributions).
 hrev60609, 2026-12-14. `BDateTime(BDate(1941, 7, 6), BTime(12, 0, 0)).Time_t()` returns -1 (also for 1969), and `BDateFormat::Format()` makes `01.01.70` of it. `BPrivate::DateEdit` (the date field of the
 Time preferences) builds its text this way, so it shows 01.01.1970 for any older date, although `GetDate()` still has the right one. Repro: print both calls for a year before 1970 (`g++ x.cpp -lbe`).
 **Workaround:** format the day and month in a leap year after 1970 and put the real year in its place (`ShojiDateControl::_Layout()` in Shoji). Not reported upstream (see the notes on contributions).
+
+## 15. `app_server` crashes in the bilinear scaler also for an OPAQUE bitmap (a part of it drawn stretched)
+
+hrev60609, 2026-12-19. Same crash as no. 13, but in `BitmapPainterPrivate::BilinearDefault<ColorTypeRgb, DrawModeCopy>::DrawToClipRect()` (called through `Painter::BitmapPainter::Draw()`,
+`Painter::DrawBitmap()`, `DrawingEngine::DrawBitmap()`, `ServerWindow::_DispatchViewDrawingMessage()`): the desktop stopped and the console Debugger held `app_server` (the Debugger shows only
+"thread stopped: w:<team>:<window>", and `kill`ing it leaves the guest at 300 % CPU for good: the VM had to be stopped by force). The bitmap is a plain `B_RGB32` bitmap WITHOUT alpha, so no. 13's
+"with transparency" is not the whole story. Found in SEN Flow (sen_flow, the flythrough): the software rasteriser draws a frame into a `B_RGB32` bitmap that is smaller than the view (an internal
+resolution of 70 % of a 1891 x 1121 window, bitmap 1324 x 784), and `Draw(updateRect)` drew only the invalidated part: `DrawBitmap(bitmap, from, to, B_FILTER_BITMAP_BILINEAR)` with `from` the update
+rectangle scaled into the bitmap (rounded outwards to whole pixels) and `to` the same rectangle scaled back to the view. Several small rectangles per frame, 30 frames a second; the first run of a few
+minutes was fine, the crash came in a later run. Not reproducible on demand, the exact rectangles are not known.
+**Workaround:** draw a stretched bitmap whole (`DrawBitmap(bitmap, bitmap->Bounds(), Bounds(), B_FILTER_BITMAP_BILINEAR)`, never a part of it, and no source rectangle that is not the whole bitmap);
+draw parts only at 1:1 (`DrawBitmap(bitmap, part, part)` has no scaler). Both crashes are a read outside the source bitmap in the scaler of `BitmapPainter` for rectangles that the clipping cuts; to be
+fixed in the app_server of SENryu and RenkuOS (look at how `BitmapPainter::Draw()` rounds the source rectangle against the clip rectangle). Not reported upstream (see the notes on contributions).
