@@ -394,4 +394,38 @@ TEST(ManyNodesAreLaidOutInAFewSeconds)
 	CHECK(seconds < 10);
 }
 
+TEST(PrivateThingsCanBeLeftOut)
+{
+	Graph graph;
+	graph.AddNode("A", "Anna", "person");
+	graph.AddNode("B", "Ben", "person");
+	graph.AddNode("S", "Secret", "person");
+	graph.AddNode("R", "Restricted", "person");
+	graph.AddNode("L", "Lonely secret", "person");
+	graph.Nodes()[graph.IndexOf("S")].access = 2;
+	graph.Nodes()[graph.IndexOf("L")].access = 2;
+	graph.Nodes()[graph.IndexOf("R")].access = 1;
+	graph.AddEdge("A", "B", "knows", "relation/x");
+	graph.AddEdge("A", "S", "knows", "relation/x");
+	graph.AddEdge("A", "R", "knows", "relation/x");
+
+	Graph all = graph.Filtered(true, true, true, true);
+	CHECK(all.IndexOf("S") >= 0);
+	CHECK_EQ(all.Edges().size(), 3u);
+	CHECK_EQ(all.Nodes()[all.IndexOf("S")].access, 2);
+
+	Graph open = graph.Filtered(true, true, true, false);
+	CHECK(open.IndexOf("S") < 0);			// (and its relation with it)
+	CHECK(open.IndexOf("L") < 0);			// (also where nodes without a relation are wanted)
+	CHECK(open.IndexOf("R") >= 0);			// (restricted stays in the graph: it is only not looked up elsewhere)
+	CHECK_EQ(open.Edges().size(), 2u);
+	CHECK_EQ(open.Nodes()[open.IndexOf("R")].access, 1);
+
+	// the default keeps what was there
+	CHECK(graph.Filtered(true, true).IndexOf("S") >= 0);
+	// a part of the graph keeps the level
+	Graph part = graph.Subgraph({graph.IndexOf("S")}, {});
+	CHECK_EQ(part.Nodes()[0].access, 2);
+}
+
 TEST_MAIN()

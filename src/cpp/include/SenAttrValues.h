@@ -41,6 +41,7 @@ namespace attrvalues {
 struct Values {
 	std::vector<std::string>	texts;		///< what is stored
 	std::vector<std::string>	meanings;	///< what each stands for (`Q47223`), as many as the texts, empty if it has none
+	std::vector<std::string>	descriptions;	///< what each means, in a sentence (the description of the value in the schema), as many as the texts or none
 	std::vector<std::string>	stored;		///< what is stored for each text (`https://bsky.app` for `Bluesky`); empty if the texts are stored themselves
 	bool						allowCustom = true;		///< other text may be entered
 	bool						allowMultiple = false;	///< several values at once (for a control that offers it; no attribute of the ontologies asks for it yet)
@@ -74,6 +75,15 @@ Load(const char* mimeType, const char* attribute, Values* values)
 		const char* meaning = "";
 		own.FindString("meaning", i, &meaning);
 		found.meanings.push_back(meaning != NULL ? meaning : "");
+	}
+	// (the descriptions: all of them or none)
+	const char* description;
+	if (own.FindString("description", 0, &description) == B_OK) {
+		for (size_t i = 0; i < found.texts.size(); i++) {
+			if (own.FindString("description", (int32)i, &description) != B_OK || description == NULL)
+				description = "";
+			found.descriptions.push_back(description);
+		}
 	}
 	// (all of them or none: a value without its own is stored as its text)
 	const char* stored;

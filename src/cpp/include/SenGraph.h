@@ -35,6 +35,7 @@ struct Node {
 	float		y = 0;
 	int			degree = 0;	///< the number of edges at it (see Graph::Layout())
 	bool		ontology = false;	///< the file of an ontology (what defines the types: the meta level of SEN), which can be left out
+	int			access = 0;			///< the access level of the thing, 0 public, 1 restricted, 2 private (see SenAccess.h): what is private can be left out
 };
 
 /** An edge: a relation from one node to another (and back, if it is reciprocal). */
@@ -164,6 +165,9 @@ struct SvgOptions {
 
 class Graph {
 public:
+	/** The access level that is private (the number of access::kPrivate in SenAccess.h; the graph has no need of the rest of it). */
+	static constexpr int kPrivateLevel = 2;
+
 	/** Add a node; the node of the id that is there is returned if there is one. @return its index */
 	int AddNode(const std::string& id, const std::string& label, const std::string& group, bool ontology = false)
 	{
@@ -226,13 +230,17 @@ public:
 	/**
 	 * A part of the graph: without the meta relations (classification, context) unless they are wanted, without the nodes that have no edge
 	 * (counting the edges that are wanted) unless the unconnected ones are wanted, and without the ontologies (and so their relations) unless they are
-	 * wanted. The positions are not taken over: Layout() it.
+	 * wanted, and without the private things (and so their relations) unless they are wanted. The positions are not taken over: Layout() it.
 	 */
-	Graph Filtered(bool withMeta, bool withUnconnected, bool withOntologies = true) const
+	Graph Filtered(bool withMeta, bool withUnconnected, bool withOntologies = true, bool withPrivate = true) const
 	{
-		// an edge is left out if it is a meta relation nobody wants, or if it ends at an ontology that is left out
+		// a node is left out if it is an ontology that is not wanted or a private thing that is not wanted
+		auto hidden = [&](const Node& node) {
+			return (node.ontology && !withOntologies) || (node.access >= kPrivateLevel && !withPrivate);
+		};
+		// an edge is left out if it is a meta relation nobody wants, or if it ends at a node that is left out
 		auto skipped = [&](const Edge& edge) {
-			return (edge.meta && !withMeta) || (!withOntologies && (fNodes[edge.from].ontology || fNodes[edge.to].ontology));
+			return (edge.meta && !withMeta) || hidden(fNodes[edge.from]) || hidden(fNodes[edge.to]);
 		};
 		std::vector<int> degree(fNodes.size(), 0);
 		for (const Edge& edge : fList) {
@@ -243,10 +251,10 @@ public:
 		}
 		Graph result;
 		for (size_t i = 0; i < fNodes.size(); i++) {
-			if (fNodes[i].ontology && !withOntologies)
+			if (hidden(fNodes[i]))
 				continue;
 			if (withUnconnected || degree[i] > 0)
-				result.AddNode(fNodes[i].id, fNodes[i].label, fNodes[i].group, fNodes[i].ontology);
+				result.fNodes[result.AddNode(fNodes[i].id, fNodes[i].label, fNodes[i].group, fNodes[i].ontology)].access = fNodes[i].access;
 		}
 		for (const Edge& edge : fList) {
 			if (skipped(edge))
@@ -273,6 +281,7 @@ public:
 		auto take = [&](int index) {
 			const Node& node = fNodes[index];
 			const int added = result.AddNode(node.id, node.label, node.group, node.ontology);
+			result.fNodes[added].access = node.access;
 			result.fNodes[added].x = node.x;
 			result.fNodes[added].y = node.y;
 			result.fNodes[added].degree = node.degree;
