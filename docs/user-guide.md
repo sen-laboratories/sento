@@ -155,6 +155,48 @@ Press **V** to open the **Render movie** dialog and export a flight as video. Mo
 
 Your movie settings are saved automatically for next time.
 
+## Access Levels
+
+You can say how far something in your collection is allowed to travel. Items, classifications, and documents can carry an **access level** (the attribute `dcterms:accessRights`, using the terms of the EU access rights vocabulary):
+
+| Level | Intended for | Flow | Graph | Export |
+|---|---|---|---|---|
+| **Public** | Everything you have not marked | Shown | Shown | Included |
+| **Restricted** | Yours, not to be passed on | Shown | Shown | Only if you tick **Restricted** |
+| **Private** | Personal matters | Never shown | Only with **Show › Private objects** | Only if you tick **Private** |
+
+> [!NOTE]
+> This is a **privacy setting, not security**. It does not lock or encrypt anything: whoever can use your computer can still open the files.
+
+### Setting a Level
+
+1. Select one or more files or folders in Akita, right-click, and choose **Add-ons › Set Access to…**.
+2. Choose **Public**, **Restricted**, or **Private**. If the selected files have different levels, none is chosen beforehand.
+3. For folders, tick **Apply recursively** to include everything inside them. Without it, only the folder itself is marked.
+4. Click **Apply**. While a large folder is being worked through, **Cancel** becomes **Stop**.
+
+Choosing **Public** removes the mark again. From Terminal, `sen_access <file>...` opens the same window.
+
+The level belongs to the marked item and is **not passed on**. Marking a Context, Label, or Topic as private hides that classification and its links, not the items in it, and a new file in a private folder does not take over the folder's level.
+
+### What a Level Affects
+
+- **Flow** leaves private items and their links out of the flight, and therefore out of rendered movies.
+- **The Graph** leaves private items and their links out unless you turn on **Show › Private objects**.
+- **[Export](#export-and-import-as-rdf)** includes only the levels you tick. Links to an item that is left out are left out too, as are its file contents, and the summary tells you how many items were left out. Exported items keep their level when imported again.
+
+> [!IMPORTANT]
+> **Changed in Beta 12:** an export now contains **public items only** by default. Beta 11 exported everything. For a complete backup, tick **Restricted** and **Private** as well.
+
+### Current Limitations
+
+The levels are not yet honoured everywhere:
+
+- **Online lookups are not blocked.** Plugins do not check the level: enriching a restricted or private file, or opening a relation that is looked up online (such as citations or adaptations), still sends its title, identifiers, or names to online services. Shoji also still loads map tiles for a private place. Do not enrich what must not leave your computer.
+- **Private items are not hidden from suggestions and links.** They still appear in Akita, in searches, under **Open related**, and in Shoji's pickers.
+
+Closing these gaps is planned for the release candidate.
+
 ## Export and Import as RDF
 
 To back up, archive, or share a workspace—or move your research graph into external linked-data tools—choose **Context › Export...** (below **New...**) in the SEN Deskbar menu.
@@ -169,9 +211,10 @@ The `.sen` part of the filename identifies the file as a SEN export; switching t
 ### Exporting
 
 1. **Export from:** Choose either the **current context** or **selected contexts**. Choosing *selected contexts* displays a checklist (click to select one, **Shift+click** for a range, **Command+click** or click a checkbox to toggle individual contexts).
-2. **Into:** Pick a destination file with **Browse...**.
+2. **Access:** Tick the [access levels](#access-levels) to include. Only **Public** is ticked to begin with.
+3. **Into:** Pick a destination file with **Browse...**.
 
-The export captures every item in the chosen contexts (Library items and classifications), their attributes—**including annotations** such as highlights, comments, and bookmarks—and all links between them. Links pointing to items outside the exported contexts are omitted (and noted in the summary when the export finishes).
+The export captures every item of the ticked access levels in the chosen contexts (Library items and classifications), their attributes—**including annotations** such as highlights, comments, and bookmarks—and all links between them. Links pointing to items outside the exported contexts are omitted (and noted in the summary when the export finishes).
 
 - **Include the content of the files** *(off by default to keep exports small)*: Without this checked, the export contains only SEN's metadata and connections. Check it to also bundle the actual files (PDFs, movies, images) inside a matching `.files` folder next to the export (for example, `demo.sen.nq` and `demo.sen.nq.files`—keep both together). Files are stored by their SHA-256 fingerprint so duplicates are only copied once.
 - Every export also records which **ontologies** and **item types** it uses (including the package names needed to install them), along with the SEN version and export timestamp.
