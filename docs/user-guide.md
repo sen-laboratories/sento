@@ -147,8 +147,10 @@ Press **V** to open the **Render movie** dialog and export a flight as video. Mo
 ![The Render movie dialog](images/beta12/flow-render-movie.png)
 
 - **Theme:** Choose **Auto-Cycle** (which switches to a new theme each time the flight enters a new Context—just like pressing **A** in Flow, starting with the theme currently playing) or pick any one of the seven themes. By default, it matches whichever mode is currently active in Flow.
-- **Video options:** Choose the **Length** (10 seconds to 10 minutes), **Size** (854 × 480, 1280 × 720, or 1920 × 1080—limited to sizes that fit your screen), **Speed** (24, 25, or 30 fps), **Format** (Matroska, AVI, or Ogg Theora), and output **File**.
+- **Video options:** Choose the **Length** (10 seconds to 10 minutes, or **As long as the Contexts need**: the flight visits each chosen context once, shows everything in it once, and the movie ends by itself), **Size** (854 × 480, 1280 × 720, or 1920 × 1080—limited to sizes that fit your screen), **Speed** (24, 25, or 30 fps), **Format** (Matroska, AVI, or Ogg Theora), and output **File**.
+- **Contexts:** The movie shows the **current context**, or the **selected contexts** that you tick in the list. A context holds what is associated with it (and the labels and topics of those items), wherever the files are kept. The default context means everything.
 - **Time frame** *(review mode)*: Filter the flight to items modified within a chosen period (*Last week*, *Last month*, *Last quarter*, *Last 6 months*, or *Last year*, plus the items connected to them; *Everything* includes your whole graph). If nothing changed during that window, Flow lets you know and skips rendering.
+- **Access:** Tick the [access levels](#access-levels) that the movie may show. Only **Public** is ticked each time the dialog opens, so restricted and private items (and their links) stay out unless you tick them.
 - **With the music of the theme:** Generates the matching soundtrack using Flow's synthesizer and saves it as a **separate WAV file** alongside the video (for example, `SEN Flow.mkv` and `SEN Flow.wav`). Haiku's media system cannot yet embed audio tracks directly into these video formats, so combine or play the two files together in your video editor or player.
 - **Background rendering:** Recording runs in a hidden second instance of Flow so your live flight continues uninterrupted. The dialog tucks away and a progress bar (*"Rendering movie..."*) appears over the screen. Click the bar at any time to stop early and keep everything rendered so far. Once complete, the dialog reappears.
 - **Safe shutdown:** If you quit Flow while a video is rendering, a brief notice appears while Flow finishes writing the file cleanly to disk so it remains playable.
@@ -181,7 +183,7 @@ The level belongs to the marked item and is **not passed on**. Marking a Context
 
 ### What a Level Affects
 
-- **Flow** leaves private items and their links out of the flight, and therefore out of rendered movies.
+- **Flow** leaves private items and their links out of the flight. A [rendered movie](#rendering-a-movie) shows only the levels you tick, **public** ones by default.
 - **The Graph** leaves private items and their links out unless you turn on **Show › Private objects**.
 - **[Export](#export-and-import-as-rdf)** includes only the levels you tick. Links to an item that is left out are left out too, as are its file contents, and the summary tells you how many items were left out. Exported items keep their level when imported again.
 
@@ -215,7 +217,7 @@ The `.sen` part of the filename identifies the file as a SEN export; switching t
 2. **Access:** Tick the [access levels](#access-levels) to include. Only **Public** is ticked to begin with.
 3. **Into:** Pick a destination file with **Browse...**.
 
-The export captures every item of the ticked access levels in the chosen contexts (Library items and classifications), their attributes—**including annotations** such as highlights, comments, and bookmarks—and all links between them. Links pointing to items outside the exported contexts are omitted (and noted in the summary when the export finishes).
+The export captures every item of the ticked access levels that is associated with the chosen contexts, wherever its file is kept, with the labels and topics of those items (the default context means everything). It takes their attributes—**including annotations** such as highlights, comments, and bookmarks—and all links between them. Links pointing to items outside the exported contexts are omitted (and noted in the summary when the export finishes).
 
 - **Include the content of the files** *(off by default to keep exports small)*: Without this checked, the export contains only SEN's metadata and connections. Check it to also bundle the actual files (PDFs, movies, images) inside a matching `.files` folder next to the export (for example, `demo.sen.nq` and `demo.sen.nq.files`—keep both together). Files are stored by their SHA-256 fingerprint so duplicates are only copied once.
 - Every export also records which **ontologies** and **item types** it uses (including the package names needed to install them), along with the SEN version and export timestamp.
@@ -226,6 +228,7 @@ Choose **Context › Import...** (below **Export...**) to read an N-Quads or JSO
 
 - **Import from:** Choose the file to import.
 - **Into context:** Import into the **current context**, another **selected context**, or a **new context** (whose name is pre-filled from the export's title or filename).
+- **Context membership:** Everything you import (other than labels and topics), including items that were already there, is associated with the context that you import into. The default context needs no association.
 - **Non-destructive merging:** Items that already exist in SEN (matching internal ID) are never overwritten—only missing attributes are filled in, and their file contents remain untouched. Labels and topics with the same name as existing ones are merged into them.
 - **Restoring attached files:** Documents that are not already on your system (such as a PDF) can be recreated only if the export included their contents and the `.files` folder sits alongside the export file. When available, **Restore the content of the files (N)** is checked by default (otherwise it is shown greyed out). Every file is verified against its SHA-256 checksum during import; any corrupted file is skipped. Restored documents are placed in the target context's Library rather than their original folder paths.
 - **Missing ontology check:** Before importing, SEN compares the export's required ontologies against what you have installed. A green indicator reads **All ontologies available.**; an orange warning lists any missing or outdated ontologies (for example, **2 ontologies missing: people, books**). Click **Install...** to open Terminal with `pkgman install` ready to review and confirm—once installation finishes, the import window automatically rechecks.

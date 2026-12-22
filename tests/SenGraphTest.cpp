@@ -92,6 +92,32 @@ TEST(FilteredKeepsWhatIsWanted)
 	CHECK(graph.Filtered(true, false).IndexOf("E") < 0);
 }
 
+TEST(WithLevelsKeepsWhatIsAllowed)
+{
+	Graph graph;
+	for (const char* id : {"A", "B", "C", "D"})
+		graph.AddNode(id, id, "g");
+	graph.Nodes()[2].access = 1;	// C is restricted
+	graph.Nodes()[3].access = 2;	// D is private
+	graph.AddEdge("A", "B", "x", "t", false, 1);	// a restricted relation between public things
+	graph.AddEdge("A", "C", "x", "t");
+	graph.AddEdge("A", "D", "x", "t");
+	Graph open = graph.WithLevels(1u << 0);
+	CHECK_EQ(open.Nodes().size(), 2u);
+	CHECK_EQ(open.Edges().size(), 0u);
+	Graph more = graph.WithLevels((1u << 0) | (1u << 1));
+	CHECK_EQ(more.Nodes().size(), 3u);
+	CHECK_EQ(more.Edges().size(), 2u);
+	CHECK_EQ(graph.WithLevels(7u).Edges().size(), 3u);
+	// of the two directions of a relation, the one that holds back more counts
+	Graph both;
+	both.AddNode("A", "A", "g");
+	both.AddNode("B", "B", "g");
+	both.AddEdge("A", "B", "x", "t", false, 0);
+	both.AddEdge("B", "A", "y", "t", false, 2);
+	CHECK_EQ(both.WithLevels((1u << 0) | (1u << 1)).Edges().size(), 0u);
+}
+
 TEST(OntologiesCanBeLeftOut)
 {
 	Graph graph;

@@ -113,6 +113,15 @@ The graph window of the server (`sen-core`: `src/graph/GraphData`, `src/ui/Graph
 - **Testing a server next to a running one.** The Deskbar loads the knot as an add-on from the file of the server: a second server of another version would put a second image of the same classes into the Deskbar. A server that
   is started for a test sets `SEN_NO_DESKBAR=1` and leaves the Deskbar alone.
 
+### 2.2 Scripting the server, and SEN Flow
+
+`sen_server` has the scripting suite `suite/vnd.sen-labs.sen-server` (`sen-core/src/server/Scripting.*`): `GET Attributions` (Markdown: of objects by ref, of an export file, or of contexts) and `DO Export` (path, context, format, creator, license, restricted, private, content, overwrite).
+A program that needs one of the two asks the server for it and does not read the exchange formats itself. `hey` cannot write `Export of x with y=z` for a direct property: name the object (`DO Export /path with context=Demo`).
+
+**SEN Flow** (`sen-core/src/flow/`) is a program of its own that flies through the graph with music; it reads the graph as the graph window does (`GraphData`). A movie is rendered by a second process of the program
+(`--render <file> <seconds|all> [<width>x<height> [<fps>]]`, with `--theme`, `--cycle`, `--access public,restricted,private`, `--context <name>` (repeatable), `--since`, `--credits`), so the dialog
+only builds its command line. `all` runs until every context was visited and its nodes shown. The end credits come from what the movie shows: Flow asks the server for the attributions of those objects.
+
 ## 3. The data model
 
 ### 3.1 Identity: `SEN:ID` and `SEN:TO`
@@ -147,10 +156,11 @@ a problem, the answer is not fewer chunks but a different lookup (e.g. a cache o
 **Symlinks** are resolved: a symbolic link is the same object as its target, so relations of a file are found, shown and written the same way
 through a link to it (traverse links when turning a path or ref into a node, before reading or creating a `SEN:ID`).
 
-**Copies are new objects.** `sen_server` watches the volume for new entries (`B_ENTRY_CREATED`, a kernel level node monitor) and when a new entry carries a `SEN:ID` that already exists on another node,
-it is a copy: its SEN attributes are removed so that it gets its own identity. Known limits of this: only the boot volume is watched; every `SEN:` attribute is removed, also content metadata
-such as annotations (it should only remove identity and relation attributes: `SEN:ID`, `SEN:TO*`, `SEN:META*`, `SEN:REL:*`); the check takes the first hit of the id query; and Tracker may add the copied attributes only *after* the entry
-exists, in which case the check sees no id yet (to be verified in the VM; a live query on `SEN:ID` would catch every volume and exactly the moment the attribute appears).
+**Copies are new objects.** A copy (Akita, `cp -a`, a restored backup) is a new file with all the attributes of its original, among them its `SEN:ID`, and it loses its identity: `SEN:ID`, `SEN:TO*`, `SEN:META*` and `SEN:REL:*`
+(other attributes, such as annotations, are about the content and stay). Which of two files is the copy is **never guessed** from times or inode numbers (Tracker gives a copy the creation time of its original in whole seconds, so it looks
+older). `sen_server` watches all volumes that can be queried (`B_WATCH_NAME | B_WATCH_ATTR`): a copy is a node that it saw being created and that then gets a `SEN:ID` that the server did not write itself (`SenDuplicates.h`).
+Two files that share an id without these events (copied while the server did not run) are only reported by *Check & Repair*: the user decides. Known limit: a move to another volume is a copy followed by a delete, and looks like a copy until the
+original is gone.
 
 ### 3.2 A relation
 
@@ -195,12 +205,25 @@ exist as an explicitly written opposite relation. **There is no separate directi
 
 ### 3.4 Meta relations: classification and context
 
-Classification (labels, topics, collections, concepts) and context (a project, domain or life area, `SEN:CTX`) are modelled as relations of
+Classification (labels, topics, collections, concepts) and context (a project, domain or life area) are modelled as relations of
 the type `relation/x-vnd.sen-labs.relation.association` to special entities of the `classification/` supertype. They are **unidirectional**
 (`SEN:bidir = false`): a label file would otherwise hold a link to every labelled file. The inverse ("what has this label") is resolved by
-reverse query, except for links between two classification entities, which stay bidirectional. Handled in code, see
-`GetCompatibleTargetTypes` and `SEN_ASSOC_RELATION_TYPE`. Contexts bind files to a context (they are not nested: there is only the default one, which is there from the start). **Target:** `SEN:META` as described in 3.1, one handling for classification and
-context, kept separate from normal relations. Association works; the context part is unfinished and must be completed.
+reverse query on `SEN:META`, except for links between two classification entities, which stay bidirectional. Handled in code, see
+`GetCompatibleTargetTypes` and `SEN_ASSOC_RELATION_TYPE`.
+
+A **context** is an object (`classification/x-vnd.sen-labs.entity.context`) with a `SEN:ID`, kept as a folder `~/config/settings/sen/contexts/<name>`, which also holds its classifications. Contexts are not nested; the default one is there from the start.
+
+**Membership of a context is the association, not the folder.**
+
+- A file belongs to a context if it has an association with its Context object (the id of the object in its `SEN:META`), and it can belong to **several**. Only Import targets one context at a time, and it adds an association without removing others;
+  *Move to context* in Akita is the action that unlinks a file from the others.
+- The folders of a Library are where new files go and keep them in order. They say nothing about membership: never decide it from a path.
+- The **default** context is everything: nothing is associated with it. A context without a `SEN:ID` has no members yet.
+- The classifications made in a context are kept in its `classifications` folder and are normally **not** associated with the Context object. Whoever shows or hands out a context takes them along from the members that carry them.
+- Code that brings files into a context **associates** them: plugins with `ApplyStickyClassifications()` (sensei `common/EntityFile.h`), Import with `RelationHandler::Associate()`, which does nothing where there is an association already, however it
+  was made (`AddRelationTx()` only drops a property set that is identical).
+- Code that asks what is in a context **follows the association**: in the server `RelationHandler::AssociatedWith()` (the reverse lookup, used by Export), in Flow, which has only the graph, `flow::ScopeToContexts()` (`FlowScope.h`). The folder of a
+  context is `SenConfigHandler::GetContextDir()`, which answers only for one that exists.
 
 **Sticky classifications.** The classification supertype has the bool attribute `SEN:sticky` (`sen::attr::kSticky`; BFS cannot index a bool, so the sticky ones are found by a query for
 `BEOS:TYPE == "classification/*"` and a look at the attribute: the server creates the index `BEOS:TYPE` on the volumes that lack it, see `EnsureIndices`). What the file manager makes is put into
@@ -245,7 +268,20 @@ the target without needing it). The label of the relation says it the way of the
 
 The kinds correspond to other vocabularies: Debian and RPM have Depends/Requires, Recommends, Suggests, Enhances/Supplements, Conflicts, Replaces/Obsoletes, Provides; SPDX has `dependsOn` and its variants.
 
-### 3.5 The RDF exchange
+### 3.7 Access levels
+
+`dcterms:accessRights` (`SenAccess.h`, `sen::access`) says who a thing is for: `public` (also when the attribute is missing), `restricted` or `private`; any other value counts as private. It is a privacy setting, not security: Haiku is a single user system.
+
+- A relation can carry a level of its own in its properties; without one it is as open as its ends.
+- What is shown to others filters by level: an export and a movie of Flow have only public things unless more is asked for, a flight in Flow shows public and restricted ones, the graph window leaves private ones out unless chosen.
+- **Nothing else acts on the level**: online lookups, suggestions and links ignore it. A text about privacy (tool tip, description, guide, release notes) claims only what the code enforces.
+
+### 3.8 The RDF exchange
+
+**What goes into an export** is chosen by context and follows the association (3.4), wherever the files are kept: the members of each chosen context and the classifications that they carry (one step). The default context is every object with a `SEN:ID`.
+Levels that were not asked for are left out, and with them their relations. Beside the dataset the server writes `<file>.attribution.md` (who shares it under which licence, where the data comes from, whose pictures and copies are in it and what is not
+known: `SenAttribution.h`). **Import** associates what it makes or merges (classifications excepted) with the context that it imports into, unless that is the default one.
+
 
 Export and import are two windows of the server (`sen-core/src/ui/ExchangeWindows.*`, shown by `kUiShowExport` and `kUiShowImport` of the Deskbar menu), the work is `sen-core/src/exchange/` (`Collect`, `Apply`,
 `DescribeDataset`, `CheckOntologies`, `InstallPackages`) and the mapping to statements is header only in sento, so that it is tested without Haiku (`SenRdf.h`: terms and N-Quads, `SenExchange.h`: the dataset).
@@ -637,6 +673,17 @@ It is not `dynamic`.
 
 Tests: `tests/vm/lazy-relations.sh` in sen-core (a stub plugin, `LazyStub.cpp`).
 
+### Rules for everything that looks something up
+
+- **Staged and lazy, the same in every plugin:** identifiers first (DOI, arXiv id, ROR, ORCID), without the network where possible; then only the flat data that a menu needs; entities when they are asked for. Ask the **local files** (an indexed query on all
+  volumes) before a service: the identifiers are indexed, so the file system is the cache. Never fetch remote data to build a menu.
+- **What a person wrote wins.** Enrich fills what is missing and does not overwrite. Fields that the user filled (city, country) are binding for a search; the file name only refines it.
+- **Several answers:** let the user choose (`SenChoice.h`); `--auto` takes the best.
+- **New entities** go into the Library of the current context and are associated with it (3.4).
+- **Addresses:** encode query values with `sensei::EncodeQueryValue()` (`common/UrlQuery.h`), not `BUrl::UrlEncode()`, which garbles letters outside ASCII (`haiku-issues.md`, 11). HTTP goes through `BaseEnricher` / `SenSocketHttp.h`: Haiku's client aborts on
+  the empty header that Wikimedia sends.
+- **A test run writes into the current context** (authors, topics, institutions): use a context of its own and remove what it made.
+
 ### A new plugin: the steps
 
 1. Name the folder for what it does (`sensei/plugins/<name>`); signature `application/x-vnd.sen-plugin.sen-labs.<name>`; the features it needs; `file_types`; `Resources.rdef` (the version in `app_version`, nowhere else).
@@ -655,6 +702,11 @@ Tests: `tests/vm/lazy-relations.sh` in sen-core (a stub plugin, `LazyStub.cpp`).
 
 - C++20; native Haiku API at the boundary (BMessage, BNode, BQuery, BEntry), the standard library for internal logic.
 - `#pragma once`, never header guards.
+- Own classes have no `B` prefix (that is Haiku's). Use the public Haiku API where it serves well; avoid only what is broken, incomplete or private.
+- How a relation behaves comes from the config of its type in the ontology (`materialiseAs`, `opensSource`, `inverseOnly`, ...), not from a type name in code.
+- Wrong or incomplete data is fixed in the code that writes it, not filled in when it is read.
+- The settings of a program are one flattened, typed `BMessage` in `~/config/settings`.
+- Words: the file manager of SEN is **Akita**; an attribute has one label everywhere (ontology, Shoji template, Akita); export and provenance say **Attribution(s)**, the movie of Flow says **Credits**.
 - Doxygen Javadoc comments: `/** @brief ... @param ... @return ... */`. Comments say why, not what.
 - File header (every source, script and resource file):
   `SPDX-License-Identifier: MIT` and `SPDX-FileCopyrightText: <years> SEN Labs e.U.`

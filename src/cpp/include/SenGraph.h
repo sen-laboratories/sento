@@ -47,6 +47,7 @@ struct Edge {
 	std::string	type;			///< the relation type
 	bool		reciprocal = false;
 	bool		meta = false;	///< a meta relation (classification, context): drawn lighter
+	int			access = -1;	///< the access level that the relation has of its own (0 public, 1 restricted, 2 private), -1 none: it is as open as its ends
 };
 
 struct Rgb {
@@ -196,7 +197,7 @@ public:
 	 * same edge (reciprocal) that gets the label of this direction; the same direction twice is one edge.
 	 * @return true if the graph has the relation now (new, or merged)
 	 */
-	bool AddEdge(const std::string& fromId, const std::string& toId, const std::string& label, const std::string& type, bool meta = false)
+	bool AddEdge(const std::string& fromId, const std::string& toId, const std::string& label, const std::string& type, bool meta = false, int access = -1)
 	{
 		const int from = IndexOf(fromId), to = IndexOf(toId);
 		if (from < 0 || to < 0 || from == to)
@@ -209,6 +210,7 @@ public:
 			Edge& edge = fList[opposite->second];
 			edge.reciprocal = true;
 			edge.inverseLabel = label;
+			edge.access = std::max(edge.access, access);	// (the two directions are one edge: the one that holds back more counts)
 			return true;
 		}
 
@@ -218,6 +220,7 @@ public:
 		edge.label = label;
 		edge.type = type;
 		edge.meta = meta;
+		edge.access = access;
 		fList.push_back(edge);
 		fEdges[Key(from, to)] = static_cast<int>(fList.size()) - 1;
 		return true;
@@ -258,6 +261,30 @@ public:
 		}
 		for (const Edge& edge : fList) {
 			if (skipped(edge))
+				continue;
+			Edge copy = edge;
+			copy.from = result.IndexOf(fNodes[edge.from].id);
+			copy.to = result.IndexOf(fNodes[edge.to].id);
+			result.fList.push_back(copy);
+			result.fEdges[Key(copy.from, copy.to)] = static_cast<int>(result.fList.size()) - 1;
+		}
+		return result;
+	}
+
+	/**
+	 * The part whose access level is in @p levels (bits: `1 << level`, the levels of SenAccess.h): the nodes of these levels, and the edges between them that
+	 * have no level of their own or one of these. All of them, connected or not. The positions are not taken over.
+	 */
+	Graph WithLevels(unsigned levels) const
+	{
+		auto allowed = [levels](int level) { return (levels & (1u << level)) != 0; };
+		Graph result;
+		for (const Node& node : fNodes) {
+			if (allowed(node.access))
+				result.fNodes[result.AddNode(node.id, node.label, node.group, node.ontology)].access = node.access;
+		}
+		for (const Edge& edge : fList) {
+			if ((edge.access >= 0 && !allowed(edge.access)) || !allowed(fNodes[edge.from].access) || !allowed(fNodes[edge.to].access))
 				continue;
 			Edge copy = edge;
 			copy.from = result.IndexOf(fNodes[edge.from].id);

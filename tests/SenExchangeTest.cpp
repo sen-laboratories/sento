@@ -444,6 +444,14 @@ TEST(TheCreditsSayWhatIsNotKnown)
 	CHECK(text.find("Wikimedia Commons") != std::string::npos);
 	CHECK(RightsOf(dataset, person).empty());
 
+	// who shared something before is named, a plugin that made something is not
+	dataset.entities[0].attributes.push_back(Text("prov:wasAttributedTo", "application/x-vnd.sen-plugin.sen-labs.pdf-extractor"));
+	CHECK(AttributionText(dataset).find("that were shared by") == std::string::npos);
+	dataset.entities[1].attributes.push_back(Text("prov:wasAttributedTo", "B. Earlier"));
+	CHECK(AttributionText(dataset).find("that were shared by: B. Earlier\n") != std::string::npos);
+	dataset.entities[0].attributes.pop_back();
+	dataset.entities[1].attributes.pop_back();
+
 	dataset.creator = "A. Sharer";
 	dataset.license = "https://creativecommons.org/licenses/by/4.0/";
 	dataset.entities[0].attributes.push_back(Text("schema:license", "CC BY-SA 4.0"));

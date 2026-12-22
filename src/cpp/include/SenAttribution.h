@@ -157,8 +157,9 @@ AttributionText(const Dataset& dataset, Gaps* gaps = nullptr)
 	for (const Entity* entity : entities) {
 		for (const sources::Source* source : SourcesOf(entity->attributes))
 			used[source]++;
+		// (a program that made something is attributed by its signature: it has not shared anything)
 		const std::string sharer = detail::AttributeOf(*entity, "prov:wasAttributedTo");
-		if (!sharer.empty() && sharer != dataset.creator)
+		if (!sharer.empty() && sharer != dataset.creator && sharer.compare(0, 12, "application/") != 0)
 			earlier.insert(sharer);
 
 		std::string picture = detail::AttributeOf(*entity, "schema:image");
