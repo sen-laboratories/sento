@@ -11,8 +11,9 @@
  * @brief The access level of a thing (`dcterms:accessRights`): public, restricted or private. Plain C++, no Haiku API.
  *
  * The attribute is on every entity, classification, relation, document and meta type (the schema of sen-oni); its values are terms of the access rights vocabulary of the EU
- * (`http://publications.europa.eu/resource/authority/access-right/`): `public` is PUBLIC, `restricted` is RESTRICTED (kept in the local graph, but not looked up elsewhere) and `private`
- * is NON_PUBLIC (kept out of shared views, exports and the flythrough). It is a privacy setting, not security: Haiku is a single user system.
+ * (`http://publications.europa.eu/resource/authority/access-right/`): `public` is PUBLIC, `restricted` is RESTRICTED (left out of exports unless asked for) and `private`
+ * is NON_PUBLIC (kept out of the flythrough, and out of the graph and exports unless asked for). Nothing else acts on the level yet: online lookups, suggestions and links ignore it.
+ * It is a privacy setting, not security: Haiku is a single user system.
  *
  * A thing without the attribute is public. A value that is none of the three is read as private (what nobody can place is not given away).
  */

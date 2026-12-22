@@ -157,16 +157,16 @@ Your movie settings are saved automatically for next time.
 
 ## Access Levels
 
-You can say how far something in your collection is allowed to travel. Items, classifications, and documents can carry an **access level** (the attribute `dcterms:accessRights`, using the terms of the EU access rights vocabulary):
+You can mark how far something in your collection is meant to travel. Items, classifications, and documents can carry an **access level** (the attribute `dcterms:accessRights`, using the terms of the EU access rights vocabulary):
 
 | Level | Intended for | Flow | Graph | Export |
 |---|---|---|---|---|
 | **Public** | Everything you have not marked | Shown | Shown | Included |
-| **Restricted** | Yours, not to be passed on | Shown | Shown | Only if you tick **Restricted** |
+| **Restricted** | Yours, not meant to be passed on | Shown | Shown | Only if you tick **Restricted** |
 | **Private** | Personal matters | Never shown | Only with **Show › Private objects** | Only if you tick **Private** |
 
 > [!NOTE]
-> This is a **privacy setting, not security**. It does not lock or encrypt anything: whoever can use your computer can still open the files.
+> This is a **privacy setting, not security**. It does not lock or encrypt anything: whoever can use your computer can still open the files. In this version the levels affect Flow, the Graph, and exports only: **plugins still send marked items to online services** (see [Current Limitations](#current-limitations)).
 
 ### Setting a Level
 
@@ -194,8 +194,9 @@ The levels are not yet honoured everywhere:
 
 - **Online lookups are not blocked.** Plugins do not check the level: enriching a restricted or private file, or opening a relation that is looked up online (such as citations or adaptations), still sends its title, identifiers, or names to online services. Shoji also still loads map tiles for a private place. Do not enrich what must not leave your computer.
 - **Private items are not hidden from suggestions and links.** They still appear in Akita, in searches, under **Open related**, and in Shoji's pickers.
+- **Names inside other items stay.** Leaving an item out of an export does not remove its name elsewhere: a person's name stays in a paper's attributes and in the contents of files.
 
-Closing these gaps is planned for the release candidate.
+Closing the first two gaps is planned for the release candidate.
 
 ## Export and Import as RDF
 

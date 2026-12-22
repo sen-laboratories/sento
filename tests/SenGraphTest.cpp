@@ -417,7 +417,7 @@ TEST(PrivateThingsCanBeLeftOut)
 	Graph open = graph.Filtered(true, true, true, false);
 	CHECK(open.IndexOf("S") < 0);			// (and its relation with it)
 	CHECK(open.IndexOf("L") < 0);			// (also where nodes without a relation are wanted)
-	CHECK(open.IndexOf("R") >= 0);			// (restricted stays in the graph: it is only not looked up elsewhere)
+	CHECK(open.IndexOf("R") >= 0);			// (restricted stays in the graph: its level only matters for exports)
 	CHECK_EQ(open.Edges().size(), 2u);
 	CHECK_EQ(open.Nodes()[open.IndexOf("R")].access, 1);
 
