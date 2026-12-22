@@ -32,6 +32,7 @@ When the SEN server starts, it places its knot icon in the Deskbar.
   - **Ontologies**: Lists your installed ontologies. Each expands to show its item types (entities, relations, classifications) and their attributes. Clicking an ontology opens its folder; clicking a type or attribute opens it in FileTypes (using SEN's enhanced FileTypes, `sen_filetypes`, if installed and enabled in Settings). Clicking **Ontologies** itself opens `~/config/settings/sen/ontologies`, showing each ontology's version, description, author, and schema in Akita. **Update** refreshes ontologies from currently installed packages (which also happens automatically at startup and whenever packages are installed or removed).
   - **Graph...**: Opens the interactive [Graph](#the-graph) of your items and their connections.
   - **Flow...**: Launches [Flow](#flow), a calm, animated flight through your graph accompanied by generative music.
+  - **Journal**: Opens today's [Journal](#journal) entry in your current context (creating it from the active template if needed), with a submenu listing all of your enabled templates.
   - **Restart** and **Restart Akita** *(shown if Akita is installed)*: Restarts the SEN server or Akita—useful for picking up updates without logging out (`Restart Akita` does the same as `akita restart`).
   - **Settings**, **About**, and **Quit**: Opens the [Settings window](#the-settings-window), displays version info, or stops the SEN server. Quitting asks for confirmation first: while SEN is stopped, copying files will duplicate their internal IDs and disrupt lookups. SEN remains off until you start it again (`sen start`) or log in next time.
 
@@ -81,6 +82,8 @@ Flow offers an entirely different way to experience your knowledge graph: rather
 
 Flow runs as its own separate program (`sen_flow`, bundled with the SEN server), so its visuals and audio never interfere with SEN's background work.
 
+![A flight through the graph in the Epic theme](images/beta12/flow-epic.png)
+
 ### Starting Flow
 
 - Choose **Flow...** from the SEN Deskbar menu (below **Graph...**). Choosing it again brings an already-running Flow window to the front.
@@ -107,6 +110,8 @@ A theme pairs a color palette, flight pace, and musical arrangement. Press keys 
 | **6** | **Warm Groove** | Around 108 BPM: patterned bass, muted guitar chops, Rhodes electric piano, vibraphone, and soft piano. The most upbeat theme. |
 | **7** | **Epic** | Progressive rock in the Dorian mode: fretless bass beneath a breathing pad, sustained Hammond organ, sweeping strings, and jazz guitar for individual items, swelling and receding in roughly one-minute waves. |
 
+![The same graph in the Classical theme](images/beta12/flow-classical.png)
+
 ### Keyboard and Mouse Controls
 
 | Control | Action |
@@ -125,6 +130,8 @@ A theme pairs a color palette, flight pace, and musical arrangement. Press keys 
 | **H** | Show or hide this help overlay on screen. |
 | **Alt+Q**, **Alt+W** | Quit Flow. |
 
+![The help overlay over the flight (key H)](images/beta12/flow-help.png)
+
 When you quit, the visuals gently fade to black and the music fades out over about two seconds. Issuing a second quit command closes Flow immediately.
 
 ### What Flow Remembers
@@ -136,6 +143,8 @@ Flow remembers your chosen theme (when selected with **1**–**7**), mute state,
 ### Rendering a Movie
 
 Press **V** to open the **Render movie** dialog and export a flight as video. Movies render offline as fast as your computer can process them—not in real time.
+
+![The Render movie dialog](images/beta12/flow-render-movie.png)
 
 - **Theme:** Choose **Auto-Cycle** (which switches to a new theme each time the flight enters a new Context—just like pressing **A** in Flow, starting with the theme currently playing) or pick any one of the seven themes. By default, it matches whichever mode is currently active in Flow.
 - **Video options:** Choose the **Length** (10 seconds to 10 minutes), **Size** (854 × 480, 1280 × 720, or 1920 × 1080—limited to sizes that fit your screen), **Speed** (24, 25, or 30 fps), **Format** (Matroska, AVI, or Ogg Theora), and output **File**.
@@ -440,6 +449,75 @@ Opening **Open related... › Temporal** on an event shows how it lines up in ti
 <!-- screenshot to add: images/beta8/temporal-relations.png (Open related, group Temporal, at an event) -->
 <!-- screenshot to add: images/beta8/shoji-event.png (an event in Shoji: Event Type list, Start/End controls) -->
 <!-- screenshot to add: images/beta8/akita-edit-cell.png (the outlined cell and the list of event types in the list view) -->
+
+## Journal
+
+SEN includes a built-in journal stored as plain **Markdown** files (`text/markdown`, semantic type **Journal Entry**), so your notes stay portable and readable in any text editor while participating fully in your knowledge graph. Entries are saved in the `Journal` folder of your current context's [Library](#the-library) (for example, `~/Library/<Context>/Journal`). The journal is powered by the **SEN Notes** plugin (`sen_plugin_notes_enricher`) and the journal ontology (`sen_ontology_journal`).
+
+### Opening an Entry
+
+- Right-click the SEN icon in the Deskbar and choose **Journal** to open today's entry—if none exists yet, SEN creates one automatically from the active template.
+- Open the **Journal** submenu to choose from any of your enabled templates; the template that **Journal** would currently select is shown in **bold**. Each template keeps its own separate entry per day, so a morning plan, a daytime log, and an evening reflection can all coexist cleanly.
+- Double-clicking a journal entry opens it in **Shoji** (while **Open with...** still offers any of your text editors).
+
+![The Journal submenu in the SEN menu of the Deskbar](images/beta12/deskbar-journal.png)
+
+### Writing and Editing in Shoji
+
+Opening a journal entry in Shoji displays its **Title**, **Date** (with a pop-up day picker—both past and future dates are allowed), **Kind**, **Tags**, and the Markdown text area itself.
+
+- **Four entry kinds:** **log**, **reflection**, **plan**, and **spark** (for creative thoughts, hypotheses, or emerging connections).
+- **Switching kinds safely:** Changing an entry's kind offers to apply a template for the new kind (letting you choose if several templates share that kind) while **preserving everything you have already written**.
+- **Front matter panel:** When enabled in settings, a collapsible **Meta** block appears beside the text showing the file's YAML front matter.
+- **Quick access to settings:** Click **Settings...** directly inside the journal window to configure templates, rules, and styling.
+- **Safe alongside external editors:** If another editor modifies the file on disk while you have it open in Shoji, Shoji detects the change and prompts you rather than silently overwriting your edits.
+
+![A journal entry in Shoji](images/beta12/shoji-journal-entry.png)
+
+### Tags, Labels, and Front Matter
+
+- **Tags become Labels:** Enter comma-separated tags in the **Tags** field. Whenever you change tags in Shoji—or run **Enrich** on the file—each tag is automatically linked as a **Label** in your current context. Removing a tag unlinks its label, while labels you attached manually and the entry's context stay untouched.
+- **Non-destructive front matter:** If a Markdown file contains YAML front matter (`date`, `kind`, `title`, `tags`, or `keywords`), SEN uses it **only to fill attributes that are still empty**. Once an attribute is set, it takes precedence, and SEN never rewrites the body text of your file behind your back.
+
+### Templates
+
+Four ready-to-use templates are included out of the box: **Log productivity** (*log*), **Plan day** (*plan*), **Reflection evening** (*reflection*), and **Creative thought** (*spark*).
+
+- **Managing templates:** In Journal settings, each template appears with a checkbox (checked templates appear in the Deskbar's **Journal** submenu), a description of the selected template below the list, and a **Default template** chooser. Drag rows to reorder them—when SEN needs a template for a given kind, it prefers the highest checked template of that kind.
+- **Editing and adding your own:** Click any template's name to create an editable personal copy in `~/config/settings/sen/notes/templates` and open it; your copy automatically overrides the built-in template of the same name. Click **Browse...** to open that folder—any additional `.md` files you drop there appear in the list automatically.
+- **Placeholders:** Templates support Obsidian-style placeholders that expand when a new entry is created: `{{longdate}}` (full localized date), `{{date}}`, `{{date:D MMMM YYYY}}` (custom date format), `{{time}}`, `{{title}}`, `{{kind}}`, `{{weekday}}`, `{{context}}`, and `{{template}}`.
+
+### Automatic Rules: Choosing the Right Template
+
+Clicking **Journal** itself opens the **Default template**—unless a rule matches first. Journal settings include a compact **Rules** table (**+** and **−** to add or remove rows) where each rule combines a **template**, **time of day**, **context**, and **place** (any condition can be set to *"any"*):
+
+- **Times of day:** *morning* (5:00–11:00), *daytime* (11:00–17:00), *evening* (17:00–23:00), and *night* (23:00–5:00).
+- **Place:** Your current city or country, as provided by the [Basho](https://github.com/sen-laboratories/basho) location service.
+
+Rules are checked from top to bottom—drag rows to set priority. The first matching rule wins; otherwise SEN falls back to the **Default template**. By default, SEN starts with *Plan day* in the morning, *Log productivity* during the daytime, *Reflection evening* in the evening, and *Creative thought* otherwise.
+
+### Titles and File Names
+
+Each template has its own **Title pattern** and **File name pattern** in settings, so the filename does not have to match the entry's title. Defaults are `Log {{date}}`, `Plan {{date}}`, `Reflection {{date}}`, and `Thought {{date}}` (for example, `Reflection 2026-12-18.md` with the title *Reflection 2026-12-18*). File name patterns must include `{{date}}`. Clearing either field restores its default.
+
+### Visual Style
+
+Each template can have its own look—**font**, **size**, and **background color**—stored cleanly in the template's front matter under **Template style**. Only the writing area is styled, never the front matter.
+
+- **Live preview:** Click **Preview** to open a read-only sample that updates as you switch templates or adjust settings.
+- **Apply to all:** Copies the selected template's look to every template, asking for confirmation before replacing any custom styling you already chose yourself.
+- **Fonts:** Installing the optional `journal_fonts` package adds a curated set of free writing fonts, listed first in the menu. Any font not installed on your system is automatically omitted.
+- **Show front matter?:** Controls whether the **Meta** panel in Shoji starts hidden (**Hide**, the default), **Folded**, or **Open**.
+
+![The journal settings: templates, style and rules](images/beta12/journal-settings.png)
+
+*Terminal shortcuts:* You can also open, create, or sync journal entries from the command line:
+
+```sh
+SenNotes --today [--kind plan | --template plan-day.md] [--no-open]
+SenNotes --date 2026-12-24 --kind plan
+SenNotes --sync note.md
+```
 
 ## Editing an Attribute in the List
 
