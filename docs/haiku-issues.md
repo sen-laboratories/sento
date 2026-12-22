@@ -5,10 +5,10 @@ SPDX-FileCopyrightText: 2026 SEN Labs e.U.
 
 # Problems of Haiku found while building SEN
 
-What did not behave as documented or as POSIX says, with a small program that shows it, what SEN does about it, and whether it was reported. Tested on Haiku R1/beta6 (x86_64,
+What did not behave as documented or as POSIX says, with a small program that shows it, what SEN does about it, and whether it was reported. Since 2026-12-22 these are tracked for RenkuOS only: nothing is reported to Haiku, which does not accept AI-based work. Tested on Haiku R1/beta6 (x86_64,
 hrev60299 nightlies) unless an entry says otherwise. Add new findings here as they turn up; a report to the Haiku bug tracker can be written from an entry.
 
-| # | Where | Short | Reported |
+| # | Where | Short | Reported to RenkuOS |
 |---|---|---|---|
 | 1 | libroot, `mktime` | one second late for times before 1970 | no |
 | 2 | libroot, time zones | `tm_zone`/`tzname` are zone names, an unknown `TZ` is silently GMT | no |
@@ -16,6 +16,17 @@ hrev60299 nightlies) unless an entry says otherwise. Add new findings here as th
 | 4 | Support kit, `BPropertyInfo` | `FindMatch` did not match entries with index specifiers | no |
 | 5 | package daemon | a second revision of a package makes it wait for a dialog, silently | no |
 | 6 | kernel, VM guest | kernel page fault at shutdown after BFS index errors; the VM also freezes with QEMU at 300% CPU (not yet narrowed down) | no |
+| 7 | BFS | indices keep entries of deleted files after a forced stop; queries silently return only a part | no |
+| 8 | Debugger | no stack in a crash report, and it crashes or hangs while it tries | no |
+| 9 | Interface kit | `SetHighUIColor()` with a link colour can draw black | no |
+| 10 | `catattr` | `-r` frees its buffer twice | no |
+| 11 | Support kit, `BUrl` | `UrlEncode()` garbles letters outside ASCII | no |
+| 12 | Interface kit, `BGridLayout` | `ItemAt()` returns `0x1` for a cell that an item spans | no |
+| 13 | app_server | crash while drawing a scaled bitmap with transparency | no |
+| 14 | Support kit, `BDateTime` | `Time_t()` has no days before 1970 | no |
+| 15 | app_server | crash in the bilinear scaler for an opaque bitmap, too | no |
+| 16 | Media kit, ffmpeg plugin | no audio track can be written | no |
+| 17 | kernel, VM guest | page fault in a kernel add-on at shutdown, after BFS "inode is already deleted" | no |
 
 ## 1. `mktime` is one second late before 1970
 
@@ -176,3 +187,22 @@ first write (`AVCodecEncoder::_OpenCodecIfNeeded()` cannot open the codec: the n
 "No extradata present". So no audio track can be written through the Media Kit at the moment. **Workaround:** SEN Flow writes the music of a film as a WAV file of its own (`WaveWriter`, `src/flow/FlowWave.cpp` in sen-core)
 beside the video and leaves the muxing to `ffmpeg` on the Mac (`ffmpeg -i film.mkv -i film.wav -c:v copy -c:a aac film-with-sound.mkv`). To be fixed in `AVCodecEncoder` (convert to the sample format that the codec
 lists in `sample_fmts` with libswresample, and open the codec when the header is committed so that the extradata exists). Not reported upstream (see the notes on contributions).
+
+## 17. Kernel page fault in an add-on at shutdown, after BFS "inode is already deleted"
+
+hrev60659, x86_64, test VM (UTM, QEMU, 4 CPUs); found on 2026-12-22 in `/var/log/previous_syslog`, which was written by an earlier boot that had run for about 45 hours. The log ends like this:
+
+```
+bfs: inode at 1577817 is already deleted!
+bfs: inode at 1572901 is already deleted!
+msi_free_vectors: freeing 1 vectors starting from 35
+free_io_interrupt_vectors: freeing 1 vectors starting from 35
+vm_page_fault: vm_soft_fault returned error 'Bad address' on fault at 0xc, ip 0xffffffff8059fa77, write 0, kernel, exec 0, thread 106
+```
+
+A kernel read at address `0xc`, that is a field behind a null pointer. The address of the instruction is above the kernel's `_end` (`0xffffffff8023f000`), so it is in a loaded add-on; which one is not
+known (there is no stack in the log). The `msi_free_vectors` lines show that the system was shutting down (compare no. 6). Whether the BFS messages (no. 7) have to do with the fault or only come before it
+is not known. No repro, and not checked on RenkuOS.
+
+A freeze on hrev60677 (2026-12-22, during a `make -j4` build: mouse and ssh dead, QEMU at 300 to 370 % CPU) is **not** this: after the forced stop the syslog of that boot had neither a page fault nor an
+"already deleted" line, and `checkfs -c` found both volumes consistent. Its cause is not known.
