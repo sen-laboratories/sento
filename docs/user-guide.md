@@ -3,404 +3,545 @@ SPDX-License-Identifier: MIT
 SPDX-FileCopyrightText: 2026 SEN Labs e.U.
 -->
 
-# SEN user guide
+# SEN User Guide
 
-## The SEN item in the Deskbar
+SEN turns your files—papers, books, movies, events, places, people, and notes—into a connected personal knowledge base. Instead of relying on rigid folder hierarchies alone, SEN lets you attach rich details (**attributes**) and meaningful links (**relations**) directly to your files, then browse them as lists, interactive maps, or a visual network.
 
-The SEN server puts its knot into the Deskbar when it starts. **Clicking** it opens a window with all the objects that SEN knows: the files that have
-a SEN:ID, as a flat list. With the **SEN key (Command)** held, the click opens the [graph](#the-graph) of the objects instead. The menu (secondary mouse button) has:
+A few names you will see throughout this guide:
 
-- **Context** (choosing the item itself opens the folder of the contexts): the contexts that are set up (the folders of `~/config/settings/sen/contexts`, with their icon), the current one marked: choosing one makes it the current one.
-  A new context ("New related... Context" in the file manager) is a folder there, with the type of a context. Every context has its own [Library](#the-library).
-- one menu for every kind of classification (**Labels**, **Topics**, **Projects**...): choosing the menu itself opens the list of them, and choosing one of
-  its entries opens a window with the files that have it: a query for the classification ("Files with Label \"Homework\""), the same one as *Open related...* on the classification shows. (As in the menus of the file manager, every menu can be chosen itself.)
-- **Info**: the overview of SEN as a tree: the objects on every volume, the types and relations that are installed with the number of files of each.
-- **Check & Repair**: looks for inconsistencies (the same SEN:ID on several files, files of types that are not installed, volumes without an index, **damaged indices**, **references to deleted files**, **files that share a SEN:ID** (copies made while SEN was not running)). A damaged
-  index makes relations of some files invisible without any message (it can happen after the computer was stopped by force); **Repair** makes it again and writes the
-  attributes of the SEN objects again, which takes seconds, and removes the references to files that were deleted with another program. Copies that were made while SEN was not running are only listed (which file is the original cannot be told by SEN; remove the SEN attributes of the copy). A copy made while SEN runs is recognised by what the file system reports (a new file that then gets the ID of another file) and made a new object at once: it loses the ID and the relations, the original keeps them. The same from a terminal: `sen repair` (or the script `repair-sen-indices.sh`).
-- **Ontologies** (they are configuration): the ontologies that are installed, each with its icon. An ontology opens down to its types (the entities, relations,
-  classifications...), and a type to its attributes: choosing a type or an attribute shows it in FileTypes (the one of SEN, package `sen_filetypes`, if it is installed
-  and not switched off in the Settings), choosing an ontology shows it in its folder. Choosing *Ontologies* itself opens the folder `~/config/settings/sen/ontologies`, which shows the version, description, author and schema of each ontology as its columns (in Akita), and *Update* has the ontologies of the packages
-  installed now, which is otherwise done when the server starts and when a package comes or goes.
-- **Graph...** (below Ontologies): the [graph](#the-graph) of the objects and their relations.
-- **Restart** and **Restart Akita** (only if Akita is installed); and in the last block **Settings** (opens the [settings window](#the-settings-window)), **About** and **Quit**. Restart quits the server and starts it again (it is the way to apply what a new version of the server brings); Restart Akita does what `akita restart` does, to apply a new Akita. Quitting asks first: without the
-  server, copies of files keep the SEN:ID of the original, which breaks the lookup by ID. It stays off until you start it again (`sen start`, or the next login).
+- **Akita** is SEN's enhanced file manager (replacing Haiku's Tracker).
+- **Shoji** opens tracked files as clean, readable forms showing their details, preview images, or maps.
+- **Contexts** act like separate workspaces (such as *Research*, *Personal*, or *Teaching*), each with its own Library of people, places, and reference items. **Classifications** (such as Labels, Topics, and Projects) help you group items across folders.
+- **Ontologies** are installable packs that teach SEN new kinds of items—such as *Scientific Papers*, *Books*, *Movies*, *Places*, or *Events*—and how they connect to one another.
 
-The same information is on the command line: `sen info`, `sen types` and `sen check` (see the README of sen-core).
+## The SEN Item in the Deskbar
 
-## The graph
+When the SEN server starts, it places its knot icon in the Deskbar.
 
-The graph shows what SEN knows as a network: the **objects** (the files that have a SEN:ID) are its dots, the **relations** are the lines between them. Groups of objects that are
-connected stand by themselves, so you see at a glance what belongs together: an ontology with the types it defines, a book with its author, a paper with the papers it cites.
+- **Click** the icon to open a flat list of every item SEN tracks.
+- **Hold the SEN key (Command) and click** to open the visual [Graph](#the-graph) instead.
+- **Right-click** the icon to open the SEN menu:
+
+  - **Context**: Lists your configured contexts (stored in `~/config/settings/sen/contexts`), with the active one checked. Choose a context to switch to it, or click **Context** itself to open the contexts folder. To create a new context, use **New related... › Context** in the file manager. Each context has its own [Library](#the-library).
+  - **Classifications** (**Labels**, **Topics**, **Projects**, and so on): Each classification type gets its own submenu. Click a submenu heading to browse all classifications of that kind, or pick a specific entry to open a window of every matching file (for example, *"Files with Label 'Homework'"*—the same view you get from **Open related...** on that classification).
+  - **Info**: Displays an overview tree of everything SEN manages across your drives, including installed item types, relation types, and file counts.
+  - **Check & Repair**: Scans for problems such as damaged search indexes, broken links to deleted files, items whose type is no longer installed, drives missing an index, or files accidentally sharing the same internal SEN ID.
+    - A damaged index (which can happen after a crash or sudden power loss) can silently hide links between files. Clicking **Repair** rebuilds the index in seconds, refreshes SEN metadata, and cleans up links to files deleted outside SEN.
+    - When SEN is running, copying a file automatically gives the copy a fresh identity—it starts without the original's links, while the original keeps them. If a file was copied while SEN was *not* running, both files end up sharing the same ID. **Check & Repair** lists these duplicates so you can clear the SEN attributes from the copy (SEN cannot guess which file is the original).
+    - *Terminal equivalent:* `sen repair` (or `repair-sen-indices.sh`).
+  - **Ontologies**: Lists your installed ontologies. Each expands to show its item types (entities, relations, classifications) and their attributes. Clicking an ontology opens its folder; clicking a type or attribute opens it in FileTypes (using SEN's enhanced FileTypes, `sen_filetypes`, if installed and enabled in Settings). Clicking **Ontologies** itself opens `~/config/settings/sen/ontologies`, showing each ontology's version, description, author, and schema in Akita. **Update** refreshes ontologies from currently installed packages (which also happens automatically at startup and whenever packages are installed or removed).
+  - **Graph...**: Opens the interactive [Graph](#the-graph) of your items and their connections.
+  - **Flow...**: Launches [Flow](#flow), a calm, animated flight through your graph accompanied by generative music.
+  - **Restart** and **Restart Akita** *(shown if Akita is installed)*: Restarts the SEN server or Akita—useful for picking up updates without logging out (`Restart Akita` does the same as `akita restart`).
+  - **Settings**, **About**, and **Quit**: Opens the [Settings window](#the-settings-window), displays version info, or stops the SEN server. Quitting asks for confirmation first: while SEN is stopped, copying files will duplicate their internal IDs and disrupt lookups. SEN remains off until you start it again (`sen start`) or log in next time.
+
+*Tip:* You can check the same status information from Terminal with `sen info`, `sen types`, and `sen check` (see the `sen-core` README).
+
+## The Graph
+
+The Graph visualizes your SEN collection as an interactive network: each **dot (node)** is a tracked item, and each **line (edge)** is a relation connecting two items. Related items naturally cluster together, making it easy to see at a glance what belongs together—a book and its author, a paper and the studies it cites, or a film and its cast.
 
 ![The graph of SEN in dark mode](images/beta2/graph-dark.png)
 
-**Opening it**
+### Opening the Graph
 
-- Hold the **SEN key (Command)** and click the knot in the Deskbar, or choose **Graph...** in its menu (below *Ontologies*).
-- In Akita, hold the SEN key and **double-click a file**: the graph opens centred on that file, which is selected. The same happens when a file is selected in Akita and you click the knot with the SEN key held.
-  (Without Akita, or with nothing selected, the graph opens as a whole.)
+- Hold the **SEN key (Command)** and click the SEN icon in the Deskbar, or choose **Graph...** from its right-click menu.
+- In Akita, hold the **SEN key** and **double-click a file** to open the Graph centered on and highlighting that file. You get the same result by selecting a file in Akita and Command-clicking the Deskbar icon. (With nothing selected—or without Akita—the entire graph opens.)
 
-**What you see**
+### What You See
 
-- The colour of a dot is its type (the entities, relation types and documents each have their own), its size grows with the number of its relations. The names of the dots with many relations are shown; the others when you zoom in or select something.
-- **Zoomed in**, a dot whose file has a thumbnail (a paper, a book, a person with a photo, an institution with a logo) shows it as a round picture, ringed in the colour of its type. **Preview** switches these off together with the cards.
-- A relation is stored in both directions, so a line has the labels of both ("parent of / child of"). An arrow means that the relation goes only one way.
-- Not shown at first: the classifications and contexts that files are in (they would connect everything) and the objects that have no relations. Each can be switched on above the graph. The ontologies (what defines the types: the meta level of SEN) are not part of the graph.
-  The window reads up to 2000 objects; if there are more, the status line says so.
+- **Color and size:** Each dot's color reflects its type (people, documents, places, and so on), and its size grows with the number of connections it has. Well-connected hubs display their names right away; other names appear as you zoom in or select a dot.
+- **Thumbnails:** When you zoom in, items with a thumbnail—such as a paper preview, book cover, portrait, or institution logo—display it as a circular image framed in their type's color. Toggling **Preview** off hides both thumbnails and hover cards.
+- **Direction of links:** Because most relations work both ways, lines show both labels (for example, *"parent of / child of"*). An arrow indicates a one-way relation.
+- **Keeping clutter down:** By default, classifications (labels, topics), contexts, and unconnected items are hidden so they do not overwhelm the layout; you can toggle any of them on using the controls above the graph. Ontologies (which define SEN's types rather than your content) are not shown. The Graph loads up to 2,000 items at once and notifies you in the status bar if your collection is larger.
 
-**Working with it**
+### Working With the Graph
 
-- **Click** a dot: it is selected, its lines are emphasised, what is not connected to it is dimmed, and the names of its neighbours are shown. **Double-click** opens the file, as a double click in Akita does.
-- **Click a line** to select the relation, **double-click it** to open the folder of the relations of that type of the dot nearer to where you clicked (like *Open related...*: a relation is in both objects).
-- **Point at a dot or a line** and a translucent **card** appears next to it. The card of a dot has its picture, its title, the attributes that its type shows (the same as in Shoji) and the number of its relations;
-  the card of a line has the icon and the label of the relation as seen from the end that you are nearer to, the two objects and the number of targets of that end. Move the mouse onto the card, it lights up, and **a click
-  opens** the file or the folder of the relations, as a double click does. **Preview** above the graph switches the cards off.
-- **Drag** to move the graph, the **mouse wheel** zooms around the pointer (or `+` and `-`), **F** fits all of it into the window again. When you resize the window the graph is fitted again, as long as you have not zoomed or moved it.
-- **Dark** switches between a light and a dark look. It follows the colours of the system until you choose, and then the choice is remembered (the setting `SEN:darkMode` in `~/config/settings/sen/sen.settings`).
-- **Sync with Akita** (above the graph; remembered) keeps the two together. In Akita, select a file and the graph selects and centres it; select several, or only open a folder, and their dots are emphasised and fitted into the window, the others dimmed. In the graph, **click** a dot and Akita opens its folder with the file selected. Akita follows its **single window** setting: with it, the window that you used shows the folder, else each folder has its own window.
-- **The graph is live**: it watches the files of its objects and follows new and removed ones, so an enrichment that makes people shows up while you look. Changes are read after a moment of quiet, and your zoom, position and selection stay. It watches up to 1500 files. If a file that you asked for has no relations (yet) the window says so, and shows it when it gets some.
+- **Select and open items:** **Click** a dot to highlight it and its connections, dim unrelated items, and reveal the names of its neighbors. **Double-click** a dot to open the file, just as in Akita.
+- **Inspect links:** **Click** a line to select a relation. **Double-click** it to open the corresponding relation folder from the perspective of whichever dot you clicked nearer to (just like **Open related...**).
+- **Hover cards:** Point at any dot or line to bring up a translucent preview card. An item's card shows its image, title, key attributes (the same fields shown in Shoji), and connection count. A line's card shows the relation's icon, label from the nearer item's perspective, both connected items, and the number of targets on that side. Move your pointer onto the card and **click** to open the file or relation folder directly. Uncheck **Preview** above the graph to turn hover cards off.
+- **Pan and zoom:** **Drag** to move around, use the **mouse wheel** (or `+` / `-`) to zoom toward the pointer, and press **F** to fit the whole graph back into view. Resizing the window automatically refits the graph until you manually pan or zoom.
+- **Dark mode:** Toggle **Dark** to switch between light and dark themes. By default it follows your system colors; once you toggle it, your preference is remembered (`SEN:darkMode` in `~/config/settings/sen/sen.settings`).
+- **Sync with Akita:** Toggle **Sync with Akita** above the graph (your choice is remembered) to keep the Graph and your file manager linked in both directions. Select a file in Akita and the Graph selects and centers on it; select multiple files or open a folder and the Graph highlights and frames them while dimming the rest. Click a dot in the Graph and Akita opens its folder with that file selected (respecting Akita's **single window** preference).
+- **Live updates:** The Graph monitors up to 1,500 files in real time. As you add, remove, or enrich files (for example, extracting authors from a paper), new items and links appear automatically after a brief pause without resetting your zoom, position, or selection. If you open the Graph on a file that has no connections yet, it lets you know and reveals the item as soon as links are added.
 
-![The graph centred on a movie](images/beta5/graph-movie.png)
-- **Refresh** reads the objects again.
-- **Alt+W** closes the window; the server keeps running.
+![The graph centered on a movie](images/beta5/graph-movie.png)
 
-**Saving it as SVG**
+- Click **Refresh** to reload the graph manually.
+- Press **Alt+W** to close the window (the SEN server keeps running in the background).
 
-- **Save as SVG...** saves the picture of the window as it is: its size, zoom and position, the selection emphasised, the names that you see.
-- **Save selection...** (enabled when something is selected) saves the selected dot with the dots that it is directly connected to, or the two ends of a selected line, laid out as in the graph. The name that is
-  suggested for the file has no spaces or other characters that mean something in a path or a URL.
+### Saving as SVG
 
-## Export and import as RDF
+- **Save as SVG...** exports the current view exactly as you see it—same dimensions, zoom level, position, highlighted selection, and visible labels.
+- **Save selection...** *(available when a dot or line is selected)* exports just the selected item along with its direct neighbors, or the two endpoints of a selected line, preserving their layout. Suggested filenames automatically avoid spaces and characters that cause trouble in file paths or URLs.
 
-**Export...** in the **Context** menu of the Deskbar (below *New...*, where it works on the contexts) writes objects and their relations as RDF: any tool for linked data reads it. The **Format** is **N-Quads** (`.sen.nq`, a statement a line; the `gts` tool packs it into a `.gts` file) or **JSON-LD** (`.sen.jsonld`, the common form on the web: one object for each thing, with the prefixes of the ontologies in its `@context`). `.sen` in the name says that SEN made the file; changing the format changes that suffix of the name in the field. The window asks what to export,
-with options of which one is chosen at a time:
+## Flow
 
-1. **Export from**: the **current context**, or **selected contexts**, a list with a check box for each (a click chooses one, **Shift** and a click a range, **Command** and a click adds or removes one,
-   and so does a click on the box). The list is there only for the second option.
-2. **Into**: the file (**Browse...** asks for it).
+Flow offers an entirely different way to experience your knowledge graph: rather than a map to manage, it is a slow, meditative **flight through your collection**. Items drift toward you out of the dark, illuminate with their names and types as they pass through the center of view, and generate an evolving musical score shaped by what you pass. Think of it as an ambient screensaver woven from your own work and interests.
 
-The file holds the objects of the contexts (the files of their Library and their classifications) with their attributes, **including their annotations** (highlights, comments, bookmarks), and the relations between them; relations to objects that are not part of the export
-are left out, as it says when it is done. The files themselves (a PDF, a movie) are only in it if you tick **Include the content of the files**: then their bytes are copied into a folder beside the export file, named like it with `.files` added (`demo.sen.nq` and `demo.sen.nq.files`; keep the two together), each under the SHA-256 of its bytes, so that identical files are there once. Without the box the export holds only what SEN knows about the files. The box is off by default, because the folder can be large. It also says what the data needs: the **ontologies** and **types** that it
-uses (`owl:Ontology`, `rdfs:Class`, with the name of the package that installs the ontology) and where it comes from (a `prov:Activity` with the version of the server and the time).
+Flow runs as its own separate program (`sen_flow`, bundled with the SEN server), so its visuals and audio never interfere with SEN's background work.
 
-**Import...** (also in the **Context** menu, below *Export...*) reads such a file, N-Quads or JSON-LD (it is told by what the file starts with, not by its name; the JSON-LD of other programs is read when it is made of objects with `@id`, `@type`, prefixes and values, what it has beyond that, such as lists, is left out and said). **Import from**: the file. **Into context**: the **current context**, a **selected context** (one of the list), or a **new context**, whose name is suggested from the title in the file or its
-name. Objects that are there already (the same SEN:ID) are not changed: only attributes that they lack are added, and their bytes stay as they are. A document that is not an object of SEN (a PDF) is made again only if the export brought its content and the folder `.files` is beside the file: the window then shows **Restore the content of the files (N)**, on by default (a file without that folder says so, greyed). The bytes are checked against their SHA-256 on the way, and a file whose bytes are damaged is left out. Restored documents go into the Library of the context itself, not into the folders they were in. A label or topic that has the name of one that is there is that one: what the file says about it goes to it.
+### Starting Flow
 
-Before importing, the window compares the ontologies that the file names with those that are installed: a green mark says **All ontologies available.**, an orange one **2 ontologies missing: people, books**
-(also an older one than the file was made with). **Install...** opens the Terminal with `pkgman install` for them; pkgman shows what it will do and asks, and when it is done the window checks again.
+- Choose **Flow...** from the SEN Deskbar menu (below **Graph...**). Choosing it again brings an already-running Flow window to the front.
+- Flow loads up to 5,000 items and arranges connected items near one another so your flight drifts naturally through related clusters.
+- Music begins immediately with a sustained bass note in a chosen musical key. Whenever you drift into a new **Context**, it establishes a new key from that point forward.
 
-## The settings window
+### What You See and Hear
 
-**Settings** in the Deskbar menu opens one window for everything that can be adjusted. On the left is a tree, on the right the form of the selected node (it is the form of Shoji, so it works as everywhere in SEN). **Defaults** puts the node back to its standard values, **Revert** (enabled after a change) takes back what you changed.
+- Items passing through the central focus band display their names and types, along with circular thumbnails for people, papers, books, or places that have images.
+- Every layer of your graph plays a distinct musical role: the **Context** sets the key and holds a continuous bass drone; **Topics** play deeper keyboard or string harmonies; **Concepts**, **Labels**, and **Tags** weave the middle voices; and individual **items** carry the melody. As an item drifts into focus, its connected topics, concepts, labels, and tags sound alongside it, giving every neighborhood of your graph a rich, layered harmony.
+- Audio requires a SoundFont. Flow automatically uses *GeneralUser GS* (package `generaluser_gs`) if installed, or falls back to whichever SoundFont is selected in Haiku's Midi preferences. If no SoundFont or audio device is available, Flow runs silently and lets you know why—the visuals work normally.
+
+### Themes
+
+A theme pairs a color palette, flight pace, and musical arrangement. Press keys **1** through **7** to switch themes:
+
+| Key | Theme | Musical Character |
+|---|---|---|
+| **1** | **Classical** | Concert hall atmosphere: contrabass, dulcimer, bells, kalimba, and koto over a light, steady Taiko pulse, with a flute weaving delicate runs between notes. |
+| **2** | **Cathedral** | Expansive stone acoustics: church organ, slow strings, reed organ, and choir voices. Unhurried and solemn. |
+| **3** | **Modern** | Soft ambient pads (warm, bowed, and halo), crystal chimes, kalimba, and electric piano. Open and slightly brisker. |
+| **4** | **Asian (Zen)** | Pentatonic scale with Taiko drums, shakuhachi flute, koto, and dulcimer, all moving in step with the Taiko pulse. |
+| **5** | **Deep Space** | Lush synthesizer pads, deep sub-bass, cavernous reverb, and gently cross-fading notes. |
+| **6** | **Warm Groove** | Around 108 BPM: patterned bass, muted guitar chops, Rhodes electric piano, vibraphone, and soft piano. The most upbeat theme. |
+| **7** | **Epic** | Progressive rock in the Dorian mode: fretless bass beneath a breathing pad, sustained Hammond organ, sweeping strings, and jazz guitar for individual items, swelling and receding in roughly one-minute waves. |
+
+### Keyboard and Mouse Controls
+
+| Control | Action |
+|---|---|
+| **1** – **7** | Select a theme and **save it** for future sessions (briefly shows the theme name and theme list at the bottom). |
+| **T** | Cycle to the next theme without changing your saved default. |
+| **A** | Toggle automatic theme switching whenever you enter a new Context *(saved)*. |
+| **M** | Mute or unmute sound *(saved)*. |
+| **Space** | Pause or resume the flight. |
+| **R** | Gently bank and steer toward another dense cluster in the graph. Turn speed matches the theme's tempo (slow in *Epic*, brisk in *Warm Groove*). |
+| **F** | Toggle full-screen mode (**Esc** exits). In full-screen mode, the mouse pointer hides automatically when idle. |
+| **S** | Save a screenshot of the current frame to your Desktop. |
+| **I** | Toggle technical stats (frame rate, timing, dimensions) in the top-left corner. |
+| **V** | Open the [Render movie](#rendering-a-movie) dialog. |
+| **Click**, **Enter** | **Click** any glowing item under the pointer—or press **Enter** for the last-clicked item (or the item currently in focus)—to open it in its default app, just like double-clicking in Akita. **In full-screen mode, opening items is disabled** so apps don't open hidden behind Flow; press **Esc** or **F** to exit full screen first. |
+| **H** | Show or hide this help overlay on screen. |
+| **Alt+Q**, **Alt+W** | Quit Flow. |
+
+When you quit, the visuals gently fade to black and the music fades out over about two seconds. Issuing a second quit command closes Flow immediately.
+
+### What Flow Remembers
+
+Flow remembers your chosen theme (when selected with **1**–**7**), mute state, per-context theme switching, **window position and size**, full-screen state, and all movie export settings. Everything is saved in `~/config/settings/sen/flow`; deleting that file resets Flow to its initial defaults.
+
+*Tip:* Launching `sen_flow --theme 3` from Terminal starts Flow in that theme for a single session without changing your saved preference.
+
+### Rendering a Movie
+
+Press **V** to open the **Render movie** dialog and export a flight as video. Movies render offline as fast as your computer can process them—not in real time.
+
+- **Theme:** Choose **Auto-Cycle** (which switches to a new theme each time the flight enters a new Context—just like pressing **A** in Flow, starting with the theme currently playing) or pick any one of the seven themes. By default, it matches whichever mode is currently active in Flow.
+- **Video options:** Choose the **Length** (10 seconds to 10 minutes), **Size** (854 × 480, 1280 × 720, or 1920 × 1080—limited to sizes that fit your screen), **Speed** (24, 25, or 30 fps), **Format** (Matroska, AVI, or Ogg Theora), and output **File**.
+- **Time frame** *(review mode)*: Filter the flight to items modified within a chosen period (*Last week*, *Last month*, *Last quarter*, *Last 6 months*, or *Last year*, plus the items connected to them; *Everything* includes your whole graph). If nothing changed during that window, Flow lets you know and skips rendering.
+- **With the music of the theme:** Generates the matching soundtrack using Flow's synthesizer and saves it as a **separate WAV file** alongside the video (for example, `SEN Flow.mkv` and `SEN Flow.wav`). Haiku's media system cannot yet embed audio tracks directly into these video formats, so combine or play the two files together in your video editor or player.
+- **Background rendering:** Recording runs in a hidden second instance of Flow so your live flight continues uninterrupted. The dialog tucks away and a progress bar (*"Rendering movie..."*) appears over the screen. Click the bar at any time to stop early and keep everything rendered so far. Once complete, the dialog reappears.
+- **Safe shutdown:** If you quit Flow while a video is rendering, a brief notice appears while Flow finishes writing the file cleanly to disk so it remains playable.
+
+Your movie settings are saved automatically for next time.
+
+## Export and Import as RDF
+
+To back up, archive, or share a workspace—or move your research graph into external linked-data tools—choose **Context › Export...** (below **New...**) in the SEN Deskbar menu.
+
+SEN exports in two standard RDF formats:
+
+- **N-Quads** (`.sen.nq`): One fact per line; compact and easy to process or pack into `.gts` files with the `gts` tool.
+- **JSON-LD** (`.sen.jsonld`): The standard web format, grouping each item into a clean JSON object with ontology prefixes in `@context`.
+
+The `.sen` part of the filename identifies the file as a SEN export; switching the format automatically updates the file extension.
+
+### Exporting
+
+1. **Export from:** Choose either the **current context** or **selected contexts**. Choosing *selected contexts* displays a checklist (click to select one, **Shift+click** for a range, **Command+click** or click a checkbox to toggle individual contexts).
+2. **Into:** Pick a destination file with **Browse...**.
+
+The export captures every item in the chosen contexts (Library items and classifications), their attributes—**including annotations** such as highlights, comments, and bookmarks—and all links between them. Links pointing to items outside the exported contexts are omitted (and noted in the summary when the export finishes).
+
+- **Include the content of the files** *(off by default to keep exports small)*: Without this checked, the export contains only SEN's metadata and connections. Check it to also bundle the actual files (PDFs, movies, images) inside a matching `.files` folder next to the export (for example, `demo.sen.nq` and `demo.sen.nq.files`—keep both together). Files are stored by their SHA-256 fingerprint so duplicates are only copied once.
+- Every export also records which **ontologies** and **item types** it uses (including the package names needed to install them), along with the SEN version and export timestamp.
+
+### Importing
+
+Choose **Context › Import...** (below **Export...**) to read an N-Quads or JSON-LD file. SEN detects the format automatically from the file's contents rather than its filename. JSON-LD exported by other applications is also supported as long as it uses `@id`, `@type`, prefixes, and standard values (unsupported structures like JSON-LD lists are skipped and reported).
+
+- **Import from:** Choose the file to import.
+- **Into context:** Import into the **current context**, another **selected context**, or a **new context** (whose name is pre-filled from the export's title or filename).
+- **Non-destructive merging:** Items that already exist in SEN (matching internal ID) are never overwritten—only missing attributes are filled in, and their file contents remain untouched. Labels and topics with the same name as existing ones are merged into them.
+- **Restoring attached files:** Documents that are not already on your system (such as a PDF) can be recreated only if the export included their contents and the `.files` folder sits alongside the export file. When available, **Restore the content of the files (N)** is checked by default (otherwise it is shown greyed out). Every file is verified against its SHA-256 checksum during import; any corrupted file is skipped. Restored documents are placed in the target context's Library rather than their original folder paths.
+- **Missing ontology check:** Before importing, SEN compares the export's required ontologies against what you have installed. A green indicator reads **All ontologies available.**; an orange warning lists any missing or outdated ontologies (for example, **2 ontologies missing: people, books**). Click **Install...** to open Terminal with `pkgman install` ready to review and confirm—once installation finishes, the import window automatically rechecks.
+
+## The Settings Window
+
+Choose **Settings** from the SEN Deskbar menu to adjust all SEN preferences in one place. Select a category in the tree on the left to edit its options on the right (rendered as a standard Shoji form). Click **Defaults** to restore the selected section's standard values, or **Revert** to undo unsaved changes.
 
 ![SEN > Core](images/beta5/settings-core.png)
 
-**SEN › Core**
+### SEN › Core
 
-- **SEN key**: the key that switches dragging, the knot and Akita to SEN (the standard shortcut key of Haiku, or Option, Control or Shift).
-- **Use Akita instead of Tracker**: takes effect at the next login (it is a file of the user for the launch daemon, which the command `akita` writes; `akita start` and `akita stop` switch at once).
-- **Use the FileTypes of SEN instead of the one of Haiku**: also in the Preferences menu of the Deskbar (a link of its own in `~/config/settings/deskbar/menu/Preferences` takes the place of the one of Haiku).
-- **Library name**: the name of the [Library](#the-library) folder (`Library`). An existing folder is not moved.
-- **New objects belong to the current context**: see [below](#the-library).
+- **SEN key:** The modifier key used for SEN actions (Command-dragging to link files, clicking the Deskbar icon, or opening the Graph in Akita). Defaults to Haiku's standard shortcut key, and can be switched to Option, Control, or Shift.
+- **Use Akita instead of Tracker:** Makes Akita your default file manager starting at your next login. *(To switch immediately from Terminal, run `akita start` or `akita stop`.)*
+- **Use the FileTypes of SEN instead of the one of Haiku:** Replaces Haiku's default FileTypes utility—including its entry in the Deskbar's **Preferences** menu—with SEN's enhanced version.
+- **Library name:** Sets the folder name for your [Library](#the-library) (default: `Library`). Renaming this setting does not move an existing Library folder.
+- **New objects belong to the current context:** Automatically links newly created files and extracted entities to whichever context is active (see [The Library](#the-library)).
 
-**SEN › Location** is there if the location server [Basho](https://github.com/sen-laboratories/basho) is installed (it is not part of SEN: it is a service of its own that SEN and any other program can ask where the computer is, roughly). Its settings are shown here as those of a plugin are: whether the place may be looked up from your internet address (*Ask me*, *Allow*, *Never*: the lookup tells a service on the internet your address, so you are asked first), **how much programs may know** (the city as looked up, a radius of 10 to 500 km, the region, the country only), and under that **a table of the programs that have asked** where the computer is: a box for whether the program may know it at all, and a menu with its own limit (more than the others, or less). Click a box to turn it over, click a level to choose another. A change counts at once, for programs that are asking already, too. `location config` and `location grant` do the same from the shell.
+### SEN › Location *(requires Basho)*
 
-**Plugins** has the settings that are the same for all plugins:
+This section appears if the optional location service [Basho](https://github.com/sen-laboratories/basho) is installed. Basho is a standalone service that lets SEN and other apps look up your computer's approximate location while keeping you in control of your privacy:
+
+- **Lookup permission:** Choose whether Basho may determine your rough location from your IP address (**Ask me**, **Allow**, or **Never**). Because IP lookup shares your network address with an external service, Basho asks before doing so by default.
+- **Default precision:** Decide how much detail apps may see—exact city, a radius between 10 and 500 km, region only, or country only.
+- **Per-app permissions:** The table below lists every program that has requested your location. Click a checkbox to allow or block that app, or click its precision level to grant it more or less detail than the default.
+
+Changes take effect immediately, even for apps currently running. *(Terminal equivalents: `location config` and `location grant`.)*
+
+### Plugins
+
+Shared settings that apply across all plugins:
 
 ![Plugins](images/beta5/settings-plugins.png)
 
-- **Extract entities into**: *Files* makes a file of every person (author, actor...) that a plugin finds; *Attributes* only writes their names into the attributes of the file.
-- **Ask which one if several are found**: when a book, a movie or a paper has several candidates, a window lets you choose; switched off, the best is taken.
-- **Max. number of entities to extract**: how many people a plugin makes of a long list (the first ones). A slider from *None* (the left end) to *All* (the right end, no limit).
+- **Extract entities into:** Choose **Files** to create a dedicated file for every person (author, actor, director) a plugin discovers, or **Attributes** to simply store their names in the file's metadata.
+- **Ask which one if several are found:** When looking up a book, movie, or paper returns multiple possible matches, displays a picker window so you can choose the right one. Turn this off to automatically accept the top match.
+- **Max. number of entities to extract:** Caps how many people a plugin extracts from long lists (taking the first entries), using a slider from **None** to **All** (unlimited).
 
-**Enrich** (below *Plugins*) has the setting **Enrich automatically on demand**: when you open a relation of a place that has no position yet (the things nearby a place that you made with an address only), the place is enriched first (its address is looked up with OpenStreetMap and Wikidata) and the relation is worked out afterwards. Switched off, a notification says that the place has no position yet, and you enrich it yourself.
+### Enrich
 
-Below **Plugins** are the kinds of plugin (*Enrich*, *Identify*...) and under them the plugins **that have settings of their own**: Paperboy (your e-mail address and the OpenAlex key for friendlier servers, which sources to ask, whether to rename the file after the paper and with which pattern) and Akari (the TMDB key and the language of the descriptions). A plugin that has nothing to set is not listed. A plugin may refuse a value and says why. A key is shown as dots.
-Choosing a heading selects the first node below it.
+- **Enrich automatically on demand:** When you explore spatial relations for a place that only has an address (no coordinates yet), SEN automatically looks up its coordinates via OpenStreetMap and Wikidata first, then computes the relations. Turn this off if you prefer a notification prompting you to enrich the place manually.
+
+### Individual Plugin Settings
+
+Below **Plugins**, categories such as **Enrich** and **Identify** list only the plugins that offer their own settings—for example:
+
+- **Paperboy:** Your email address and optional OpenAlex API key (for faster, friendlier API access), which scholarly sources to query, and whether and how to automatically rename enriched paper PDFs.
+- **Akari:** Your TMDB API key and preferred language for movie descriptions.
+
+API keys are masked as dots, and if a plugin rejects an invalid setting it explains why. Clicking any category heading automatically selects the first item beneath it.
 
 ## The Library
 
-What SEN or a plugin makes new, such as the people of the authors of a paper, the cast of a movie or a label, **does not go into the folder of the file** that it was found for, but into the **Library**:
+When SEN or a plugin creates supporting items—such as a paper's authors, a movie's cast, or a new label—it **does not clutter the folder where your original file lives**. Instead, those items are organized neatly in your **Library**:
 
-- The Library of the default context is **`~/Library`** (the name is a setting of Core), the one of another context is **`~/Library/<name of the context>`**. A context can name another folder in the attribute `SEN:libraryPath` of its folder.
-- It has **one folder for each type**, named in the plural: *People*, *Books*, *Movies*. The Library of a new context starts with the folders of all installed entity types (so does an empty one when its menu is opened); a folder that you remove stays removed, and is made again when something of its type is made.
-- A person that exists already (found by its name and its key, in the Library or next to a file where an earlier version put it) is **updated where it is**, not made again.
-- From the command line: `sen --library person` prints the folder for a type (`--create` makes it, `--context <name>` asks for another context).
-- **Add to Library:** select a person, a book or another entity (also in the window of a relation, such as the *Authorship* of a paper) and choose **Add to Library** in the context menu. The item adds to the **current context**; its submenu lists all the contexts, the current one in **bold**, and adds to the one that you choose (only there: the copies in other Libraries stay as they are). A context that already has the entity (it is associated with it) is greyed out; with several files selected, a context is greyed out when it has all of them. The default context is every file and is never associated, so it stays available: if the file is in its Library already, the notification says so. The file is copied into the folder of its type in that Library, with its attributes; if it is there already (or a file of that name is), nothing is copied and the notification says so.
+- The default context's Library lives at **`~/Library`** (customizable in **SEN › Core**). Every other context has its own Library at **`~/Library/<context name>`** (or a custom folder specified in the context folder's `SEN:libraryPath` attribute).
+- Inside each Library, items are sorted into plural folders by type: **People**, **Books**, **Movies**, and so on. A new context starts with folders for every installed entity type (and an empty Library initializes them the first time you open its menu). If you delete a folder you don't need, it stays gone until an item of that type is created.
+- **No duplicate people:** If a person already exists (matched by name and identifier—whether in the Library or beside a file from an older SEN version), SEN updates the existing entry in place rather than creating a duplicate.
+- *Terminal helper:* `sen --library person` prints the Library folder path for a given type (add `--create` to create it, or `--context <name>` for a specific context).
 
-- **Move to context:** select a person, a book or another entity and choose **Move to context**, below *Add to Library*, then the context to move to (the current one is in **bold**). Unlike *Add to Library* nothing is copied: the entity is associated with the context you choose and **no longer with the other contexts**, and if its file is in a Library (that of any context) it is moved into the folder of its type in the Library of the context. A file that is not in a Library stays where it is, only its association changes. A context that already has the entity is greyed out; if a file of that name is in the folder already, it is left alone and the notification says so. Labels, topics and other classifications of the entity are not touched. The default context is not offered: it is every file. Use it to sort what you made in the wrong context, or to move objects into a context that you have just made.
+### Adding and Moving Items Between Contexts
 
-**New objects belong to the current context.** What is made new while a context is the current one (the one that is checked in the *Context* menu) is related to it by an **Association**, as if the context were [sticky](#sticky-classifications): a file made with *New*, a relation, the people that a plugin makes. With the context's *Open related...* you see its objects. Switch it off in *Settings › SEN › Core*: then only what you have made sticky yourself is applied. The default context is every file and is never applied.
+- **Add to Library:** Select a person, book, or other entity (this also works inside a relation window, such as a paper's **Authorship** folder) and choose **Add to Library** from the context menu.
+  - Clicking **Add to Library** itself adds the item to your **current context**.
+  - Its submenu lists all contexts (with the active one in **bold**), letting you add the item to a specific context without touching copies in other Libraries.
+  - Contexts that already include the item (or all selected items) are greyed out. The default context encompasses all files and always remains available.
+  - The item and its attributes are copied into the matching type folder of that Library; if it (or another file with the same name) is already there, SEN leaves it untouched and lets you know.
+- **Move to context:** Located just below **Add to Library**, this reassigns an entity exclusively to another context without making a copy.
+  - The entity is linked to the chosen context and **unlinked from all other contexts**.
+  - If the file lives inside any Library, it is moved into the target context's Library folder for its type. Files stored outside a Library stay where they are—only their context membership changes.
+  - Labels, topics, and other classifications remain untouched. Contexts that already contain the entity are greyed out, and the default context is not listed. If a file with the same name already exists in the destination folder, SEN leaves it alone and notifies you.
+  - This is handy for tidying up items created in the wrong context or populating a brand-new context.
 
-## Open and Open with
+### Automatic Context Membership
 
-The context menu and the File menu have one item for both: **Open** opens the files with their preferred application. Hold **Shift** when you open the menu, or press it while the menu is open (as for *Enrich*), and it shows **Open with...** instead: choosing it asks for the application (with the choice to make it the preferred one), and its submenu lists the applications that can open the files, as before. (*Enrich* works the same way: with Shift it is *Enrich (Overwrite)*.) The keys **Command+O** and **Command+Control+O** do not change.
+By default, **New objects belong to the current context**: anything you create while a context is active—a new file, a relation, or people extracted by a plugin—is automatically associated with that context, just as if it were a [sticky classification](#sticky-classifications). Choosing **Open related...** on the context reveals everything belonging to it.
 
-### Which application opens a type
+You can turn this off in **Settings › SEN › Core**, after which only classifications you explicitly mark as sticky are applied automatically. (The default context represents all files and is never explicitly attached.)
 
-When an ontology or a plugin is installed, Haiku can make the **plugin** the preferred application of a type, so that double-clicking such a file would start a plugin that shows nothing. SEN then opens the window **Preferred applications** with the types concerned. Click the middle column (or press Space) to choose the application that opens a type, Shoji for example; *(automatic)* leaves the choice to the system. **Apply** sets your choices, *Keep as they are* changes nothing. The window opens by itself, and only when there is something to decide.
+## Open and Open With
 
-## Enriching a file
+In Akita's context menu and File menu, **Open** and **Open with...** share a single slot:
 
-*Enrich* in the context menu of Akita (with **Shift**, *Enrich (Overwrite)*, which replaces what the file has) asks the plugins that know the file's type to look it up:
+- **Open** launches the selected files in their preferred application.
+- Hold **Shift** when opening the menu—or press **Shift** while the menu is already open—and the item switches to **Open with...**. Clicking it lets you pick an application (with the option to make it the new default), and its submenu lists compatible apps. *(**Enrich** uses the same Shift trick, switching to **Enrich (Overwrite)**.)*
+- Keyboard shortcuts remain unchanged: **Command+O** for Open, **Command+Control+O** for Open with.
 
-- **PDFs of scientific papers** (Paperboy): the attributes of the paper from OpenAlex, arXiv, Semantic Scholar and DBLP, and the authors as people.
-- **Books** (BERT, from OpenLibrary): the attributes, the cover as the thumbnail, the authors as people, and the subjects of the book as **Topics** of the current context.
-- **Movies** (Akari, from The Movie Database, TMDB): title, year, duration, genres, links, the poster as the thumbnail; the director, crew and cast as people, each with a **Contribution** relation (role, character, place in the credits); the genres become **Topics** as well (*Make topics of the genres* in the settings of Akari), shared with the books and papers about the same subject. Akari needs a free **TMDB key**: register at themoviedb.org, copy the *API Key* (or the *API Read Access Token*) from *Settings › API* into *Settings › Plugins › Enrich › SEN Akari*.
+### Which Application Opens a Type
 
-- **Places and locations** (Spaces, from OpenStreetMap and Wikidata): name, kind, position, address, links and a picture; see [Places and spatial relations](#places-and-spatial-relations).
+When you install a new ontology or plugin, Haiku can occasionally assign the **plugin itself** as the default app for a file type—meaning double-clicking such a file would silently trigger a background plugin instead of opening a viewer. Whenever SEN detects this, it automatically opens the **Preferred applications** dialog listing the affected types.
 
-Enriching a file again makes its relations new: those that the plugin made the last time (their *provenance* says which plugin) are removed first, together with their opposite directions at the other files, and the plugin makes them again from what it finds now. So a relation that is not found any more, or is found under another name, is not kept beside the new one, and nothing is there twice. What you made yourself, or other programs made, stays. If the plugin makes no relation this time (it found nothing, or the services could not be reached) the old ones are put back. This is done when you ask for the enrichment, not when a plugin enriches by itself. Paperboy does the same for the Reference that a paper is a publication of: its authors, institutions and topics are made new, while the links to the other publications of the work stay.
+Click the middle column (or press **Space**) to choose the app you want—such as **Shoji**—or pick *(automatic)* to let the system decide. Click **Apply** to save your choices, or **Keep as they are** to leave settings untouched. This dialog only appears when there is actually something to decide.
 
-While a plugin works, a **notification** says so (*Enriching movie*, *Enriching book*, *Enriching paper*), and the result (*Movie enriched* with what was found, or why nothing was) takes its place.
+## Enriching a File
+
+Right-click a file in Akita and choose **Enrich** to look up rich metadata and connections automatically. *(Hold **Shift** for **Enrich (Overwrite)**, which replaces existing metadata rather than only filling in blanks.)* Depending on the file type, SEN calls the matching plugin:
+
+- **Scientific paper PDFs (Paperboy):** Queries OpenAlex, arXiv, Semantic Scholar, and DBLP to fill in bibliographic details and create **Person** entries for the authors.
+- **Books (BERT):** Queries OpenLibrary for book metadata, downloads the cover as a thumbnail, creates **Person** entries for the authors, and turns book subjects into **Topics** in your current context.
+- **Movies (Akari):** Queries The Movie Database (TMDB) for title, release year, runtime, genres, external links, and poster thumbnail. Creates **Person** entries for the director, crew, and cast—each linked via a **Contribution** relation noting their role, character, and credit order. Movie genres can also become **Topics** (enabled via **Make topics of the genres** in Akari's settings), seamlessly shared with books and papers on the same subjects.
+  - *Setup:* Akari requires a free **TMDB key**. Register at [themoviedb.org](https://www.themoviedb.org), copy your *API Key* (or *API Read Access Token*) from *Settings › API*, and paste it into **Settings › Plugins › Enrich › SEN Akari**.
+- **Places and locations (Spaces):** Queries OpenStreetMap and Wikidata for names, categories, coordinates, addresses, links, and photos (see [Places and Spatial Relations](#places-and-spatial-relations)).
+
+### Refreshing Enriched Metadata
+
+Re-running **Enrich** manually cleanly refreshes the links that plugin previously created: SEN removes the plugin's earlier relations (tracked via their **Provenance**) from both sides and recreates them from the latest lookup. Outdated or renamed links don't pile up alongside new ones, and nothing gets duplicated. Any relations you added yourself—or that another app created—are never touched. If the lookup finds nothing or the online service is unreachable, your previous links are safely restored. *(This refresh applies when you trigger enrichment yourself, not during automatic background lookups. For papers, Paperboy similarly refreshes the linked Reference's authors, institutions, and topics while keeping links to other versions of the work.)*
+
+### Progress, Choices, and Results
+
+While a plugin is working, a notification shows its progress (*Enriching movie*, *Enriching book*, *Enriching paper*), then updates with a summary of what was found (or why nothing matched).
 
 ![Akari: the notification at the start and at the end](images/beta5/akari-notify-start.png) ![](images/beta5/akari-notify-done.png)
 
 ![Choosing the movie](images/beta5/akari-chooser.png)
 
-If several candidates are found, a window asks which one is yours (unless you switched that off). *Cancel* changes nothing. The file keeps its type for Haiku; SEN adds its *semantic type* (*Movie*, *Scientific paper*...), so Shoji and the *Attributes* menu show what fits. The people are made as set under *Plugins* and put into the [Library](#the-library). Genres, countries and links are written as lists with the separator that the attribute defines (a comma), so Shoji shows one entry for each.
+- If several matches come back, a chooser window lets you pick the right one (unless you disabled this in Settings). Clicking **Cancel** leaves the file untouched.
+- Your file keeps its standard Haiku file type; SEN adds a **semantic type** (such as *Movie* or *Scientific paper*) so Shoji and Akita's **Attributes** menu display tailored fields.
+- Extracted people are saved according to your **Plugins** settings and placed in the [Library](#the-library). Multi-value fields such as genres, countries, and links are stored as comma-separated lists so Shoji displays each entry on its own line.
 
 ![Contributions of a movie: role, character, place in the credits, provenance](images/beta5/akari-contributions.png)
 
-A person who has more than one Contribution to a movie (a director who is also a producer) is listed once for each, and then the entries are named by their role: *Ang Lee (Director)*, *Ang Lee (Producer)*. The **Provenance** column of a relation says which program made it. A related file that has been deleted keeps its entry in the window, with the **broken-link icon** of Haiku, and shows in the *Open related* menus as a disabled entry (*Missing file*, or the name the relation knew).
+- If someone held multiple roles on a movie (for instance, both director and producer), they appear once per role, labeled clearly: *Ang Lee (Director)*, *Ang Lee (Producer)*.
+- Every relation has a **Provenance** column showing which plugin or tool created it.
+- If a linked file is later deleted outside SEN, its entry remains visible with Haiku's broken-link icon and appears disabled in **Open related...** menus (showing *Missing file* or its last known name).
 
-## Retracted, corrected and replaced papers
+## Retracted, Corrected, and Replaced Papers
 
-A paper can be withdrawn or corrected long after you saved it. When Paperboy enriches a paper it asks **Crossref**, which includes the findings of **Retraction Watch**, what was published about its DOI since (*Check for retractions and corrections* in the settings of Paperboy, on by default). If there is something, the notification says so first: *This work was retracted*, *was corrected*, *has a newer version* or *has an expression of concern*.
+Scientific papers are sometimes corrected, replaced, or retracted long after you download them. Whenever Paperboy enriches a paper, it checks **Crossref**—which incorporates **Retraction Watch** data—for post-publication notices (**Check for retractions and corrections** in Paperboy's settings, on by default). If anything is found, the notification highlights it first: *This work was retracted*, *was corrected*, *has a newer version*, or *has an expression of concern*.
 
-- The **status** of the work (retracted, expression of concern, superseded, corrected) is written to the paper and to its Reference, in the attribute **Status** (`bibo:status`). You can show it as a column and search for it.
-- The notice itself becomes a Reference of its own, related to the work: **Retraction** (*retracts* / *retracted by*), **Revision** (*updates* / *updated by*, with what the publisher calls it) or **Supersession** (*supersedes* / *superseded by*). *Open related...* at either of the two leads to the other.
-- A retracted work is shown as **"... (retracted)"**: its Reference file is named so, and menus and relation folders say it of any file whose status is *retracted*. The title itself carries no mark.
-- The Reference of a retraction notice is called after the work, without the publisher's "Retraction:" in front: the relation says that already.
-- **Shoji** lays a *Retracted* stamp across the picture of a retracted work.
-- A work **that a paper cites** and that was retracted is listed as *(retracted)* in the citations (this is asked from OpenAlex).
+- **Searchable status:** The paper and its linked **Reference** receive a **Status** attribute (`retracted`, `expression of concern`, `superseded`, or `corrected`), which you can show as a column or search for in Akita.
+- **Linked notices:** The publisher's notice is created as its own Reference and connected to the paper via a **Retraction** (*retracts* / *retracted by*), **Revision** (*updates* / *updated by*, carrying the publisher's description), or **Supersession** (*supersedes* / *superseded by*) relation. Use **Open related...** on either item to jump straight to the other.
+- **Clear visual cues, clean titles:** Any retracted work displays as **`<Title> (retracted)`** in its Reference filename, menus, and relation folders—while keeping its underlying title attribute clean. Retraction notices themselves are named after the work without repeating the publisher's `"Retraction:"` prefix, since the relation already makes that clear.
+- **Visual stamp in Shoji:** Shoji places a prominent **Retracted** stamp across the preview image of any retracted work.
+- **Retracted citations:** When viewing a paper's citations, any cited paper that has been retracted is also flagged as *(retracted)* (checked via OpenAlex).
 
 ![A retracted work in Shoji](images/beta11/shoji-retracted-paper.png)
 
-The status is looked up at the time of enriching. Enrich a paper again to ask once more.
+Statuses are checked whenever you enrich a paper—simply enrich a paper again anytime you want a fresh check.
 
-## What a work is based on
+## What a Work Is Based On
 
-A film can be based on a novel or a play. The relation **Adaptation** (*based on*; seen from the original, *adapted as*) connects them. It comes with the optional ontology *Creative work* and the plugin **Hashi**, which asks [Wikidata](https://www.wikidata.org).
+Films are often adapted from novels, plays, or other works. The **Adaptation** relation (*based on* / *adapted as*) connects them, powered by the optional **Creative work** ontology and the **Hashi** plugin, which queries [Wikidata](https://www.wikidata.org).
 
-Choose **Open related... > Adaptation** at a film or a book. Hashi does not guess from the title: it follows the addresses of the work (*Same As*), which Akari writes for a film and BERT for a book, so **enrich the file first**. What Wikidata knows is listed, also works that you don't have as a file yet.
+Right-click a movie or book and choose **Open related... › Adaptation**. Rather than guessing from titles, Hashi follows the work's verified external links (*Same As*), which Akari adds for movies and BERT adds for books—so **enrich the file first**. The menu lists every adaptation or source work Wikidata knows about, including works you don't have in your collection yet.
 
 ![Open related > Adaptation at a film](images/beta11/akita-open-related-adaptation.png)
 
-Choosing such an entry, or opening the folder of the relation, makes the work: a Book or a Movie in the [Library](#the-library), with its title, year of publication and addresses (*Enrich* fills in the rest). A work that is a file already is used as it is. From then on the original shows the adaptations that you have as *adapted as*. If you delete such a work for good (empty the Trash), it is offered again. Plays, radio plays, operas and video games have types of their own.
+Clicking an entry—or opening the **Adaptation** relation folder—creates a corresponding Book or Movie in your [Library](#the-library) with its title, publication year, and external IDs (run **Enrich** on it anytime to fill in the rest). Works already in your collection are linked directly without duplication, and the original work immediately shows your adaptations under *adapted as*. If you permanently delete a generated work (by emptying the Trash), Hashi will offer it again next time you look. Plays, radio plays, operas, and video games each have their own dedicated item types.
 
-## Places and spatial relations
+## Places and Spatial Relations
 
-Beta 6 adds the ontology **SEN Spatial**. A **Place** is something with a name and an identity (*Karlskirche*, *Vienna*, *Café Central*); a **Location** is only *where* something is (the position of a photo, a meeting point). Both are made with *New › Spatial* in Akita, and both have a name, a kind, a position, a bounding box, an address, links and a picture.
+The **SEN Spatial** ontology introduces two location-aware types, both available under **New › Spatial** in Akita:
+
+- A **Place** represents somewhere with a name and identity (such as *Karlskirche*, *Vienna*, or *Café Central*).
+- A **Location** represents a spot on the map without necessarily being a named place (such as where a photo was taken or a meeting point).
+
+Both store a name, category, coordinates, bounding box, address, web links, and an image.
 
 ![New › Spatial › Location, Place](images/beta6/new-spatial-file.png)
 
-### Looking a place up (Spaces)
+### Looking a Place Up (Spaces)
 
-Give a Place or Location a name (the title, or the name of the file) and, if you know it, the city, region or country, then choose **Enrich**. **Spaces** (the place enricher) asks [OpenStreetMap](https://www.openstreetmap.org) (Nominatim) and Wikidata and writes what it finds: the other names, what kind of place it is, the position, the bounding box and outline, the address, the links (OpenStreetMap, Wikidata, Wikipedia) and a **picture** (a photo, a coat of arms), credited with its license. If several places fit, a window asks which one is yours; the best fit is first, each with its kind, the line of a railway station or who runs it (a metro station is told from the train station of the same name) and the distance if the file has a position.
+Create a Place or Location, give it a name (as its title or filename)—plus a city, region, or country if you know it—and choose **Enrich**. The **Spaces** plugin queries [OpenStreetMap](https://www.openstreetmap.org) (Nominatim) and Wikidata to fill in alternate names, category, coordinates, map outline and bounding box, address, links (OpenStreetMap, Wikidata, Wikipedia), and a credited **picture** (such as a photo or coat of arms, complete with its license).
+
+If multiple places match, a picker window lists the best matches first, showing each place's category, transit line or operator (so you can tell a subway station apart from a main railway station of the same name), and distance if your file already has coordinates.
 
 ![Which place is yours?](images/beta6/enrich-location.png)
 
-- **A file that says where it is** (a city, region or country field) is searched in that country only: *Westbahnhof* in *Wien* never offers the one in Budapest. Without that, the search is worldwide and the first answer may be in another country: add the city or the country.
-- A **position** that you gave is used to rank the answers; it is **not sent**. The **GPS position of another file**, such as a photo, is looked up only if you switch on *Use GPS location for lookup* in the settings of Spaces.
-- No key is needed. Spaces asks at most once a second, keeps every answer for a week and names itself, as the services ask. Data © OpenStreetMap contributors (ODbL), descriptions from Wikidata (CC0), pictures from Wikimedia Commons under their own licenses.
+- **Narrowing your search:** If you fill in a city, region, or country, Spaces restricts the search to that country—so looking up *Westbahnhof* in *Wien* won't suggest the one in Budapest. Without location hints, searches are worldwide and the top result may be in another country.
+- **Privacy:** Coordinates you enter manually are used only to rank results locally and are **never sent** to external servers. GPS coordinates embedded in another file (such as a photo) are sent only if you explicitly enable **Use GPS location for lookup** in Spaces' settings.
+- **Polite, key-free access:** No API key is needed. Spaces limits requests to at most once per second, caches answers for a week, and identifies itself cleanly as requested by the services. Map data is © OpenStreetMap contributors (ODbL), descriptions come from Wikidata (CC0), and images come from Wikimedia Commons under their respective licenses.
 
-### Places in Shoji, with a map
+### Places in Shoji, With a Map
 
-A Place or Location opens in **Shoji** as a form with a **map** next to it and a pin where the place is (the map is zoomed to fit the bounding box). The **secondary mouse button** on the map opens a menu to choose the **style**: OpenTopoMap (relief), OpenStreetMap (standard), Humanitarian (warm, clear) or CyclOSM (cycling), all public servers that need no key, with the credit of the style written on the map; the first item goes back to the default. The default for all views is a setting: *Settings › Plugins › Navigate › SEN Spatial Navigator › Map style*. If a server does not answer, the standard map stands in.
+Opening a Place or Location in **Shoji** displays its details alongside an interactive **map** pinned to the place and zoomed to fit its boundaries.
+
+Right-click the map to switch between four free public map styles—no API key required, with map credits shown on screen: **OpenTopoMap** (terrain relief), **OpenStreetMap** (standard), **Humanitarian** (warm, high-clarity), and **CyclOSM** (cycling). Choosing the first menu item resets to your default style, which you can change globally in **Settings › Plugins › Navigate › SEN Spatial Navigator › Map style**. If a tile server doesn't respond, SEN automatically falls back to the standard OpenStreetMap view.
 
 ![A place in Shoji with the map and the menu of styles](images/beta6/shoji-place-westbahnhof.png)
 
 ![A place with a picture (Karlskirche)](images/beta6/place-karlskirche-shoji.png)
 
-### Spatial relations
+### Spatial Relations
 
-Open the **Spatial** group in *Open related...* at a place:
+Right-click any place and open **Open related... › Spatial** to explore how it relates geographically to other places:
 
 ![Open related › Spatial](images/beta6/open-related-spatial.png)
 
-- **Within** and **Contains**, **Covered by** and **Covers**, **Touch**, **Overlap** and **Equal** are the relations between places and regions in the *Region Connection Calculus* (RCC-8). They are **not stored**: they are worked out when you open them, from the outlines of the places you have (with GEOS), and for *within* from Wikidata's "located in" chain (the *Stephansdom* is in *Innere Stadt*, *Vienna* and *Austria*). A place of the chain that you do not have yet is made in the Library, ready to enrich. They are always right, also after an outline was corrected. Each relation has a **Kind** in words (*non-tangential proper part*...) and a hidden **RCC-8** code; its **provenance** says whether the plugin or Wikidata said it.
-- **Nearby** lists the named things that OpenStreetMap knows around a place (shops, cafés, sights, stops, parks), each with what it is (*cafe*, *place of worship*) and its **distance in metres**, nearest first and notable ones before shops. Each one is a Place in the Library (the first dozen with a Wikidata item are enriched in the background, with picture). Things that are gone (closed, abandoned, only planned) are left out. It asks the **Overpass API**, which can take half a minute when busy: the menu opens at once with *Fetching relations…* and a turning spinner, and the items come when the answer is in. The server (several public mirrors, or your own), the search radius, the most things and how long answers are kept are settings of the spatial navigator.
-- **Located near** (stored) says where a file is: Spaces makes it for a Location or photo that it looked up.
+- **Containment and boundaries** (**Within** / **Contains**, **Covered by** / **Covers**, **Touch**, **Overlap**, and **Equal**): Computed on the fly from the geographic outlines of places in your collection—so they are always accurate, even right after you refine a boundary. **Within** also follows Wikidata's *"located in"* hierarchy (for example, *Stephansdom* → *Innere Stadt* → *Vienna* → *Austria*) and adds any missing places along that chain to your Library, ready to enrich. Each relation includes a plain-English **Kind** description (and an internal RCC-8 code) plus its **Provenance** showing whether SEN calculated it locally or pulled it from Wikidata.
+- **Nearby:** Lists named places OpenStreetMap knows around that spot—cafés, sights, transit stops, shops, parks—along with each place's category and **distance in meters**, sorted nearest-first with notable landmarks prioritized ahead of shops. Closed, abandoned, or planned places are filtered out. Every result is created as a Place in your Library, and the first dozen with Wikidata entries are enriched automatically in the background (with images). Because this queries OpenStreetMap's **Overpass API**, it can take up to 30 seconds when servers are busy: the menu opens immediately with *Fetching relations…* and a spinner, filling in as soon as results arrive. You can configure the mirror server (or use your own), search radius, result cap, and cache duration in the spatial navigator's settings.
+- **Located near:** A stored relation that Spaces automatically creates to record where a Location or geotagged photo sits.
 
 ![The settings of the spatial navigator](images/beta6/geo-settings.png)
 
 ![Nearby places of a place](images/beta6/nearby-places.png)
 
-### Folders of spatial relations
+### Folders of Spatial Relations
 
-Choose the group itself, **Open related › Spatial**: a window opens with a **folder for each spatial relation** of the place (*Covered By*, *Equal*, *Nearby*...), empty at first, with the globe-in-a-folder icon. A folder is filled **when you open it** (and again after five minutes, if you open it again), so nothing is asked that you do not look at. In *All relations*, a relation that a plugin works out (like *Nearby*) is such an empty folder too.
+Click the **Open related › Spatial** menu heading itself to open a window containing a **folder for each spatial relation** (*Covered By*, *Equal*, *Nearby*, and so on), marked with a globe-in-folder icon. These folders start empty and populate only **when you open them** (refreshing automatically if you reopen them more than five minutes later), so SEN never runs online lookups you didn't ask for. The same on-demand folders appear inside **All relations**.
 
 ![The spatial relations of a place](images/beta6/spatial-relations-folder.png)
 
-To **keep** one, drag it onto your Home folder or the Desktop, as for any folder. The copy keeps the attributes that say where it comes from and **fetches again when you open it**; you can sort, copy or drag out its files like those of any folder.
+To **keep** a spatial relation folder for quick access, simply drag it to your Home folder or Desktop like any regular folder. The copy remembers where it came from and **refreshes automatically whenever you open it**, while letting you sort, copy, or drag out its files just like any other folder.
 
 ![A kept folder of what is nearby](images/beta6/kept-nearby-folder.png)
 
-## Calendar files and events
+## Calendar Files and Events
 
-An invitation or a calendar entry (`.ics`, also the old `.vcs`; from Google, Outlook, Apple, Thunderbird and others) is an **event** once SEN has read it. Select the file in Akita and choose **Enrich**: the file is typed as an *Event*, its
-time, place, organizer, status, the link of an online meeting (and its service: Zoom, Google Meet, Microsoft Teams, Webex, Jitsi, GoToMeeting, Whereby, Skype) and the rest are written into its attributes, so that you can show them as columns,
-sort by them and search for them, and the file is **named after the event with its date and time**: `2026-11-12_0930_Planning.ics`. You can change the name in the settings of the calendar extractor (*Name pattern*, with the tokens `{date}` `{time}` `{year}` `{month}` `{day}` `{hour}` `{minute}` `{title}`; the default is `{date}_{time}_{title}`). The description is kept as a **Markdown file** beside it (`2026-11-12_0930_Planning.md`) with its links and formatting.
-The times in the attributes do not depend on your time zone setting: Akita shows them in the zone that you set. Nothing is sent over the network.
+Drop in a calendar invite or exported calendar file (`.ics` or older `.vcs` files from Google Calendar, Outlook, Apple Calendar, Thunderbird, and others), select it in Akita, and choose **Enrich**. Everything runs **completely offline**—nothing is sent over the network.
 
-A file with **several events** (an export of a calendar) becomes a **Calendar** that holds them: it has the name of the calendar, the number of events and the time that they cover.
+- SEN marks the file as an **Event** and writes its start/end times, location, organizer, status, and video-call link (recognizing Zoom, Google Meet, Microsoft Teams, Webex, Jitsi, GoToMeeting, Whereby, and Skype) into searchable attributes you can display as columns and sort by.
+- Times are stored independently of your time zone and automatically displayed in whatever time zone your computer is set to.
+- By default, the file is **renamed with its date, time, and title**—for example, `2026-11-12_0930_Planning.ics`. You can customize the format in the calendar extractor's **Name pattern** setting using `{date}`, `{time}`, `{year}`, `{month}`, `{day}`, `{hour}`, `{minute}`, and `{title}` (default: `{date}_{time}_{title}`).
+- The event's formatted description and links are saved beside it as a clean **Markdown file** (`2026-11-12_0930_Planning.md`).
+- If a file contains **multiple events** (such as a full calendar export), SEN treats it as a **Calendar**, recording its name, event count, and overall date span.
 
-Open the relations of an event (*Open related*, group *Temporal*, where the relations between events are as well):
+### Exploring Event Relations
 
-- **Attendee** lists the people of the event, each with their role (organizer, required, optional, resource) and their *response* to the invitation (accepted, declined, tentative, needs action). The response belongs to the relation between the event and the person, not to
-  the person. Each person is a *Person* in the Library (found by the e-mail address, so the same person is not made twice); the person that you are is marked *you* (set **Myself** in the settings of the calendar extractor).
-- **Takes place at** is the place of the event, a *Place* in the Library (with its coordinates if the file has them; Spaces looks it up).
-- **Series** shows the instance of a repeating event just **before** and **after** this one, as the rule of the file says (with its exceptions and the instances that were moved). The event that has the rule is the series itself, seen from **today** as a calendar app shows it: its *next* is the next time it comes (the next birthday), its *previous* the last time it was. An instance that the file moved or changed has the instances around it.
-- **Description** opens the Markdown file of the event.
-- **Events**, at a calendar, are the events that it holds. They are contained in the file as the outline of a document is: the menu of the calendar shows them as a list, in order of their start. The window of an event (Shoji) shows what the file says, also how it repeats (in words), the people with their roles and answers, the status and the links of the page and of the online meeting (click the label).
+Open **Open related... › Temporal** on an event or calendar to explore its connections:
 
-The events in the folder of the Events relation are only **items** at first: a copy of such a file would copy the relation. To **keep an event as an event**, select it (or several) and choose **Add to Library**: the calendar extractor makes the event a calendar file of its own in the Library (`Events`), named after its date and time, enriched like an event that you received alone. Keeping it again finds the file that is there. You can also **drag the events out** of the folder (or use *Copy to*): they become events in the folder where you drop them. Choosing **Open related** on such an item shows the relations of the event, for example the events before and after it.
+- **Attendee:** Lists everyone invited, along with each person's role (*organizer*, *required*, *optional*, *resource*) and RSVP response (*accepted*, *declined*, *tentative*, *needs action*). Because responses belong to the event link rather than the person, the same contact can accept one meeting and decline another. Each attendee becomes a **Person** in your Library (matched by email address so duplicates aren't created). Your own entry is marked *you* once you configure **Myself** in settings.
+- **Takes place at:** Links to the event's venue as a **Place** in your Library (including coordinates if the invite provided them, ready for Spaces to enrich).
+- **Series:** For repeating events, shows the occurrence immediately **before** and **after** this one—respecting exceptions and rescheduled dates. On the main repeating event itself, *next* and *previous* are anchored to **today**, just like in a traditional calendar app (for example, showing the next upcoming birthday and the last one).
+- **Description:** Opens the event's companion Markdown description.
+- **Events** *(on a Calendar)*: Lists every event inside the calendar file in chronological order, much like an outline of a document. Opening an event in **Shoji** displays all of its details clearly—including a plain-English recurrence summary, attendees with roles and responses, status, and clickable web and meeting links.
 
-The folders of these relations are made when you open them: look at them (peek), or keep them. The instances of a series and the events of a calendar are places in the same calendar file, as the pages of a PDF are.
+The entries inside a calendar's **Events** folder are lightweight views into the calendar file. To **save an event as its own standalone file**, select one or more entries and choose **Add to Library**—SEN extracts each one into its own `.ics` file in your Library's `Events` folder, named and enriched just like an individual invite (running it again simply finds the existing file). You can also **drag events out** of the folder (or use **Copy to**) to save them as standalone event files in any folder you choose. Even before saving them out, you can use **Open related...** on any entry to inspect its surrounding events and links.
 
-In the settings (*Plugins*, under *Enrich*, *Identify* or *Navigate*: *SEN Calendar Extractor*) you can switch the renaming and the Markdown file off and set **Myself**: type your name and address (`Name <address>`) or choose yourself from the list of the people that SEN knows.
+Like spatial folders, these relation folders are generated on demand when you open them, so you can peek inside or drag them somewhere to keep.
 
-### How an event repeats, and what the file says
+In **Settings › Plugins** (under **Enrich**, **Identify**, or **Navigate** › **SEN Calendar Extractor**), you can disable automatic file renaming or Markdown descriptions and set **Myself**—either by typing `Name <email>` or picking yourself from people already in SEN.
 
-*Repeats* is a field with a list (every day, every weekday, every week, every month, every year; other words are allowed, such as *every 2 weeks*). **What is in the attributes of the event counts**: the *Series* relation (the next and the previous time, seen from today) and *Takes place at* use *Repeats*, the start, the end and the *Location* as they are now, also when they differ from the calendar file that the event was made from, which is never changed. An event that you made by hand, with no calendar file behind it, has a series, too.
+### How an Event Repeats, and What the File Says
 
-Behind *Repeats* (the words for you) there is a second attribute, *SEN:recurrence*, which is not shown: the rule as programs read it (`FREQ=WEEKLY;INTERVAL=2`), which can say more than the words (on Monday and Wednesday). When you choose a value or type simple words (*every 2 weeks*) in Shoji or in a column of Akita, the rule follows. Words that cannot be read (*every second Friday after payday*) stay as they are and the rule stays as it was. The list of *Repeats* ends with **Custom…**: a window to set how often (every 2 weeks), on which weekdays, and how long (never, after 10 times, on a day), with the words as you will see them; *OK* writes the words and the rule, *Doesn't repeat* takes them away. Clearing *Repeats* says that the event does not repeat, also when its calendar file says it does. A script that changes one of the two should change both (or take the words away): if the words say something readable that differs from the rule, the words win.
+The **Repeats** field lets you choose common schedules (*every day*, *every weekday*, *every week*, *every month*, *every year*) or type simple natural phrases like *every 2 weeks*. **Your current attributes always take priority:** the **Series** and **Takes place at** relations follow the event's current start, end, location, and recurrence attributes—even if you edited them to differ from the original `.ics` file (which SEN never modifies). Events you create manually from scratch support repeating series too.
 
-### Event types
+Behind the readable **Repeats** text sits a hidden machine-readable rule (`SEN:recurrence`, such as `FREQ=WEEKLY;INTERVAL=2`) that can express complex patterns like *"every Monday and Wednesday"*.
 
-An event has a **type** (the field *Event Type*, the attribute `SEN:eventType`): what kind of event it is. The ontology knows the common kinds and maps them to Wikidata: *Meeting, Conference, Telephone call, Video conference, Party, Birthday, Anniversary, Wedding anniversary, Jubilee, Death anniversary, Wedding, Funeral, Graduation, Baptism, Dinner party, Housewarming, Farewell party, Baby shower, Ceremony* and, since beta 8, the days of the calendar: **Holiday, Public holiday, National day, Religious holiday, Festival** and **Observance**. You are not limited to them: any other text may be typed.
+- Whenever you pick a preset or type a simple phrase in Shoji or Akita, SEN updates the underlying rule automatically. If you type an informal phrase SEN can't parse (like *"every second Friday after payday"*), your wording is preserved without overwriting the rule.
+- Pick **Custom…** at the bottom of the **Repeats** menu to open a dedicated recurrence dialog where you can choose the interval, specific weekdays, and an end condition (never, after *N* occurrences, or on a specific date), with a live plain-English preview. Click **OK** to save both the readable text and rule, or **Doesn't repeat** to clear them.
+- Clearing the **Repeats** field stops the event from repeating, even if the original `.ics` file contained a recurrence rule. *(Note for script authors: if a script updates one attribute, update both or clear the readable text—when readable text conflicts with the hidden rule, the readable text wins.)*
 
-The type is a field with a **list that follows what you type** (the same in Shoji and in the list view of Akita): it opens below the field and shows the types that **begin** with your text; if there are none, those that **contain** it anywhere. The characters that matched are drawn **bold**. Use the arrow keys to move in the list, **Enter** to take the selected entry (or the one that the text names), **Escape** to close it. The small **arrow** at the right end of the field opens the whole list, also while the field is empty.
+### Event Types
 
-### Days and times in Shoji
+Every event has an **Event Type** field (`SEN:eventType`) mapped to Wikidata concepts. Built-in types cover everyday gatherings (*Meeting, Conference, Telephone call, Video conference, Party, Birthday, Anniversary, Wedding anniversary, Jubilee, Death anniversary, Wedding, Funeral, Graduation, Baptism, Dinner party, Housewarming, Farewell party, Baby shower, Ceremony*) as well as calendar days (**Holiday, Public holiday, National day, Religious holiday, Festival, Observance**). You can also type any custom category you like.
 
-The **Start** and the **End** of an event (or of anything else that has a time) have a control for the **day** (in the order and with the separator of your locale; type it as it is written, or click the arrow button next to it for a calendar) and one for the **time of day**. **All day** leaves the time out (the time field is dimmed). Typing is a *pending* change: **Enter**, leaving the control, choosing a day in the calendar or checking *All day* completes it; **Escape** puts back what is stored. **Enter** keeps the edit in every field of the form, **Escape** reverts it.
+Both Shoji and Akita's list view provide an **auto-filtering dropdown** as you type: it prioritizes types that **start** with your text, falling back to types that **contain** it anywhere, with matching letters highlighted in **bold**. Navigate with the arrow keys, press **Enter** to accept, **Escape** to dismiss, or click the small arrow on the right to view the full list even when the field is empty.
 
-**The end of an event is never before its start.** If you type an end that is before the start, it becomes the start; if you move the start past the end, the end moves with it and keeps the length that the event had.
+### Days and Times in Shoji
 
-A time that is **not exact** (*about May 1994*, *some year of the 2020s*) is written in the *Extended Date/Time Format* (EDTF): `1994-05~` (about), `1994?` (uncertain), `202X` (some year of the 2020s). SEN keeps it as the **earliest** moment of a start (the **latest** of an end), so that sorting and searching work, and keeps the text beside it (`SEN:startDateEdtf`, `SEN:endDateEdtf`). Such a value is typed as text in the field of an event that already has one; the date and time controls are for exact times.
+**Start** and **End** fields on events (and any other dated items) pair a locale-aware **date field**—type a date directly or click its arrow button for a pop-up calendar—with a **time field**. Check **All day** to omit the time (dimming the time field). While you type, edits stay pending until you press **Enter**, move to another field, pick a date from the calendar, or toggle **All day**; press **Escape** to revert. Across every field in Shoji, **Enter** confirms your edit and **Escape** cancels it.
 
-### Temporal relations: before, meets, overlaps
+**An event can never end before it starts.** Entering an end time earlier than the start snaps the end to match the start; moving the start time past the end automatically shifts the end forward to preserve the event's duration.
 
-*Open related*, group **Temporal**, at an event, shows how it lies in time to the other events (and to any file that has a start): the relations of **Allen's interval algebra**, worked out when you open them (they are not stored, so they are right after you corrected a time):
+**Approximate and historical dates:** When an exact date isn't known—such as *"around May 1994"*, *"uncertain 1994"*, or *"sometime in the 2020s"*—SEN supports the **Extended Date/Time Format (EDTF)**: `1994-05~` (approximate), `1994?` (uncertain), or `202X` (unspecified year in the 2020s). SEN stores the earliest possible moment for a start date (and latest for an end date) so sorting and searching keep working, while preserving your exact EDTF text (`SEN:startDateEdtf`, `SEN:endDateEdtf`). Events that already use an approximate date let you edit the EDTF text directly; the standard date and time pickers handle exact timestamps.
 
-- **Between** (the files *before* and *after* the event), **Meets** (one ends where the other begins), **Overlaps**, **During** (and *contains*), **Equals**. Each file in the folder says how it is related *as seen from the event you opened*.
-- Two days in a row **meet**; a time that is not exact counts with its widest extent, so a relation is never claimed that the time does not allow.
-- A **calendar** (the umbrella of its events) is left out: its time is the time that its events cover.
-- The relations are offered at **every file that has a start** (`schema:startDate`), whatever its type: a photo or a document that has one has them, too.
+### Temporal Relations: Before, Meets, Overlaps
+
+Opening **Open related... › Temporal** on an event shows how it lines up in time with your other events—and with any other file that has a start date (such as a photo or document). These relationships (based on Allen's interval algebra) are calculated on the fly, so they update immediately whenever you adjust a date:
+
+- **Between** *(items before and after)*, **Meets** *(one ends right as another begins—including consecutive days)*, **Overlaps**, **During** *(and contains)*, and **Equals**. Each file inside the folder shows its relationship *from the perspective of the event you opened*.
+- Approximate (EDTF) dates are evaluated across their widest possible span so SEN never claims a precise ordering that the uncertain dates don't support.
+- Whole **Calendars** are excluded, since their time span simply wraps their individual events.
 
 <!-- screenshot to add: images/beta8/temporal-relations.png (Open related, group Temporal, at an event) -->
 <!-- screenshot to add: images/beta8/shoji-event.png (an event in Shoji: Event Type list, Start/End controls) -->
 <!-- screenshot to add: images/beta8/akita-edit-cell.png (the outlined cell and the list of event types in the list view) -->
 
-## Editing an attribute in the list
+## Editing an Attribute in the List
 
-In the list view of Akita, **the whole cell** of an editable attribute is the place to click (an empty one too), as in a spreadsheet. A click selects the file and **outlines the cell at once** (a dotted grey line); after a short pause the edit starts, and the field fills the cell. A double click that is faster than the pause still opens the file. **Enter** accepts the edit, **Escape** reverts it, clicking another cell accepts it and starts the next. The **name** keeps the area of its text (the empty space after it starts a rubber band selection): its first click selects, a second one renames. Shift and Command clicks only select.
+In Akita's list view, editing metadata feels like working in a spreadsheet—you can click **anywhere inside an editable cell**, even if it is currently empty:
 
-### Finding by time
+- A single click selects the row and **outlines the cell** with a dotted grey border; after a brief pause, the cell becomes editable. (A quick double-click still opens the file as usual.)
+- Press **Enter** to save, **Escape** to cancel, or click directly into another cell to save and start editing the next one.
+- The **Name** column keeps its familiar file-manager behavior: clicking the empty space past the filename starts a drag-selection box, a first click on the name selects it, and a second click renames it. **Shift+click** and **Command+click** always select rows without starting an edit.
 
-In the **Find** window (*Find...*, *by attribute*) a time attribute offers **before**, **after** and **is**; the text field of the row has the same calendar arrow. *Is* means within the period that you typed (a day, a month `2026-11`, a year `1994`, a minute); *after 2026-11-12* means from the 13th on. The times of the ontologies are kept as 64-bit integers and BFS reads a date in words as 32 bits, which gave wrong answers; Find now asks with the integer.
+### Finding by Time
 
-### The right control for the kind of attribute
+In the **Find...** window (*by attribute*), date and time fields offer **before**, **after**, and **is**, complete with the same pop-up calendar arrow:
 
-What is edited in the list follows the **type of the attribute** as the ontology (or FileTypes) says it:
+- **is** matches anything within the granularity you enter—a full day, a month (`2026-11`), a year (`1994`), or a specific minute.
+- **after `2026-11-12`** starts from November 13 onward.
+- Date searches and sorting work accurately across all eras, including historical dates before 1902 and future dates beyond 2037.
 
-- A **yes/no attribute** is a **check box** in the cell. One click turns it over (the cell is outlined first, as above; a faster double click still opens the file). The check box is **greyed** and does nothing where the attribute is read-only or the file is on a volume that cannot be written.
-- A **time** (day and time of day) and a **day** (an attribute that the ontology calls a *date*, such as a birthday or the date of publication, which is shown as a day only) have a small **arrow** at the right end of the field: it opens a **calendar** below the cell (month and year buttons; for a time also hour and minute and *All day*). Picking a day ends the edit with it. You can also type: `2026-11-12 09:30`, `2026-11-12`, or a time that is not exact such as `1994-05~` (a start or an end), or words such as `12 Nov 2026 9:30`; a text that is no time is refused and nothing is written. An empty field removes the attribute. On a volume that cannot be written there is no arrow.
-- The **end** of an event is never before its **start** here either: an end that is typed before the start becomes the start, a start that is moved past the end takes the end with it.
-- A start or an end that was said fuzzily (`1994-05~`) is **shown as it was said**; times sort correctly also before 1902 and after 2037.
+### The Right Control for the Kind of Attribute
+
+Inline editing adapts automatically to each attribute's type (as defined by its ontology or FileTypes):
+
+- **Yes/No fields** appear as inline **checkboxes**. Click once to toggle (the cell outlines first, and a quick double-click still opens the file). Checkboxes are greyed out for read-only attributes or files on read-only drives.
+- **Date and time fields** include a small **arrow** at the right edge of the cell that opens a pop-up **calendar** (with month/year navigation, plus hour, minute, and **All day** controls for timestamps). Choosing a day finishes the edit immediately. You can also type dates directly—such as `2026-11-12 09:30`, `2026-11-12`, approximate EDTF dates like `1994-05~`, or natural phrasing like `12 Nov 2026 9:30`. Invalid entries are safely rejected, and clearing the field removes the attribute. *(Read-only drives omit the calendar arrow.)*
+- Just as in Shoji, an event's **end** can never precede its **start**, approximate dates display exactly as you entered them, and dates sort accurately before 1902 and after 2037.
 
 ## Updating Akita
 
-A running Akita does not notice a new version of its program by itself. Since beta 8 it **watches its package**: when `pkgman update` has installed a new Akita, a small alert asks *Later* or *Restart*; *Restart* starts the new Akita and quits the old one (its windows come back as they were).
+Akita monitors its own installed package in the background. Whenever `pkgman update` installs a newer version of Akita, a small prompt offers **Later** or **Restart**—choosing **Restart** launches the updated Akita and restores your open windows right where you left them.
 
-## Shoji, the form for a file
+## Shoji, the Form for a File
 
-Shoji opens a file (a paper, a person, a movie...) as a form: the Deskbar menu of SEN and *Open With... Shoji* start it, and in its settings it can be made the application for more types. A few things to know:
+Shoji opens any tracked file—a paper, person, movie, place, or event—as a structured, easy-to-read form. Launch it from the SEN Deskbar menu or via **Open with... › Shoji**, or make it your default viewer for additional types in Shoji's settings.
 
 ![A movie in Shoji](images/beta5/shoji-movie.png)
 
-- A **duration** is shown and typed as `hh:mm:ss` (stored as ISO 8601, `PT2H16M`); a **date** has a date control.
-- A **list** (genres, groups, links) shows its entries one below the other: double-click to change or add one, *Delete* removes one.
-- A **field that cannot be changed** is greyed and read-only, its label stays readable.
-- A **click on the picture** shows it larger; it closes with the window.
+A few helpful details:
 
-## Relating files with Command+drag
+- **Durations** are displayed and entered as `hh:mm:ss` (and stored cleanly in standard ISO 8601 format, such as `PT2H16M`); **dates** provide a built-in date picker.
+- **Lists** (such as genres, groups, or web links) appear stacked one entry per line: double-click to edit or add an entry, and press **Delete** to remove one.
+- **Read-only fields** are subtly greyed out while keeping their labels easy to read.
+- **Click any preview image** to view a larger version (it closes automatically when you close the Shoji window).
 
-Hold the **Command** key (the Apple key on a Mac keyboard, Alt on a PC one; another key can be chosen in the Settings of the SEN item in the Deskbar) while you drag files onto another file or folder, and let go: instead of copying, moving or opening anything, a menu
-with the relations that can be created between the files opens at the pointer. Choose one and SEN creates it (in both directions, for
-most relations), or press Esc or click outside the menu to cancel. The files stay where they are.
+## Relating Files With Command+Drag
 
-- **A label:** hold **Shift** while you drop the files (it is remembered, so you can let go and pick from the menu) or while you choose the
-  relation in the menu, and a small window asks for a label for the relation (it can be
-  left empty). Cancel (or Esc) creates nothing. The opposite direction keeps the label of its own that the relation defines, if it has one.
-- **Several files:** select the files to relate and drag them. If you drop them on a file that is part of a selection, all the files of
-  that selection are the target: the relation is created between every dragged file and every target file.
-- **Which relations are offered** depends on the kinds of the files: only relations that fit all files on both sides are shown. A label
-  (classification) and a file are related by an association, two files by the other relations.
-- Files in the Trash and the Desktop folder itself have no relations. Dropping files on themselves does nothing.
-- If a relation could not be created (for example because it is read-only), a message says how many failed and why.
+To connect any two files manually, hold the **Command** key (Apple key on a Mac keyboard, Alt on a PC keyboard—customizable in **Settings › SEN › Core**), drag one file onto another file or folder, and release. Instead of moving or copying anything, a menu pops up at the pointer listing every valid relation between them. Pick one to create the link (typically in both directions), or press **Esc** / click outside to cancel. Your files stay right where they are.
 
-## Deleting files that have relations
+- **Adding a custom label:** Hold **Shift** when you drop the files (you can release Shift once the menu opens) or while picking the relation from the menu. A small prompt asks for an optional label—clicking **Cancel** or pressing **Esc** cancels creating the relation. The reverse direction keeps its own default label if the relation defines one.
+- **Linking multiple files at once:** Drag a group of selected files onto a target file to link all of them at once. If the file you drop onto is itself part of a multi-file selection, SEN creates the relation between every dragged file and every selected target.
+- **Smart suggestions:** The menu only shows relations that make sense for the types of files on both sides—for example, linking a label (classification) to a file offers an association, while linking two files offers the relations valid between them.
+- Files in the Trash and the Desktop folder itself cannot be linked, and dropping files onto themselves does nothing.
+- If any links fail to create (for instance, because a relation is read-only), SEN reports how many failed and why.
 
-**Moving a file to the Trash changes nothing about its relations.** Akita does not ask. The relations stay with the file, like its other attributes, and come back when you restore it. While a file is in the Trash it counts as gone: it does not
-appear in the *Open related* menus, in the graph or in the contexts, and other files do not offer it as a target. **When the Trash is emptied** (or a file is deleted on the spot), the relations of the deleted files are removed with them, on both sides, so that no other file
-keeps a link to a file that is gone. This includes the relations that other files have **to** it and keep only with themselves: delete an institution, and the people's affiliations with it go. Deleting a **label, context or topic** removes it from the files that had it.
-This is just like deleting any file: the Trash is the safety net, and *Empty Trash* asks the usual question once.
+## Deleting Files That Have Relations
 
-When you delete a file **on the spot** (Shift+Delete, or a volume without a Trash) that still has relations to files that are there, or that other files refer to (*This Context is referenced by 12 files.*), Akita asks first, because nothing can be restored then (the button *Show in Tracker* opens the folder with its relations).
-The relations of the ontologies are read-only and stay. If a file was deleted with another program (a shell command), or while SEN was not running, the references to it stay behind until **Check & Repair** removes them.
+Deleting linked files behaves safely and predictably—just like deleting ordinary files, with the Trash as your safety net:
 
-**The Default context cannot be deleted.** It stands for every file, and what is made without a context belongs to it. Akita refuses to delete, trash, rename or move it (and the folder of the contexts that holds it) and says so; if the folder is gone anyway, the SEN server makes it again.
+- **Moving to the Trash preserves everything:** Akita doesn't interrupt you with warnings. The file's relations stay attached to it so restoring it brings every link back. While a file sits in the Trash, however, SEN treats it as gone: it disappears from **Open related...** menus, the Graph, contexts, and link targets.
+- **Emptying the Trash cleans up cleanly:** When you empty the Trash (or delete a file permanently), SEN removes its relations from **both sides** so no other file is left pointing to something that no longer exists. This includes incoming links stored on other files—for example, deleting an institution removes everyone's affiliation with it, and deleting a label, topic, or context unassigns it from every file that had it.
+- **Permanent deletion warns you first:** If you bypass the Trash (**Shift+Delete**, or deleting from a drive without a Trash) on a file that still has links or references (such as *"This Context is referenced by 12 files."*), Akita confirms before deleting because the links cannot be undone. Click **Show in Tracker** in that alert to inspect the file's relations first.
+- Ontology relations are read-only and remain intact. If a file is deleted outside SEN (such as from Terminal, or while SEN isn't running), stale references remain until you run **Check & Repair**.
+- **The Default context cannot be deleted:** Because it represents your entire collection, Akita prevents deleting, trashing, renaming, or moving the Default context (or the parent contexts folder). If the folder is removed externally, the SEN server recreates it automatically.
 
-## Sticky classifications
+## Sticky Classifications
 
-What you make while a classification is **sticky** is put into it automatically: a new file (*New* in a folder, a new file for a relation) is labelled with it, and a relation
-that you make lists it, so that you can filter by it later. In the menu of the SEN item, **Shift+click** a label, topic, collection... (or a context in the Context menu) to make it
-sticky: it is shown in **bold**. Shift+click it again to let it go; a plain click shows the files of a label as before. Only one context is sticky: choosing another context
-(plain click) lets the sticky one go, and Shift+click on a context makes it the current one, too. The default context cannot be sticky (it would be everything).
-Choosing the *Context* item itself opens the folder of the contexts. The **current context** counts as sticky by default (see [the Library](#the-library)).
+Marking a classification (such as a label, topic, collection, or context) as **sticky** automatically applies it to everything you create while it is active—new files, newly created linked files, and new relations—making it effortless to group everything from a research session or project without tagging each item by hand.
 
-## New objects from the ontologies
+- In the SEN Deskbar menu, **Shift+click** any label, topic, collection, or context to toggle it sticky. Sticky entries appear in **bold**.
+- **Shift+click** again to turn it off. A normal click still opens the list of files with that classification.
+- Only one **context** can be sticky at a time: switching to another context clears the previous sticky context, and Shift+clicking a context makes it both active and sticky. The Default context cannot be sticky.
+- Click the **Context** heading itself to open the contexts folder. By default, your active context already behaves as sticky (see [The Library](#the-library)).
 
-An ontology that you install brings its entities (Book, Person...) to the **New** menu of Akita: they are templates in the folder *Tracker New Templates*, a submenu for each
-ontology. You can make an object of a new type at once; templates that you delete or change are left alone, and removing the ontology removes only those that it made.
+## New Objects From the Ontologies
 
-## Relations in folders
+Whenever you install an ontology, its entity types (*Book*, *Person*, *Place*, and so on) are automatically added to Akita's **New** menu (via *Tracker New Templates*, organized into one submenu per ontology). This lets you create a blank item of any installed type right away. Any template you edit or delete yourself is left untouched, and uninstalling an ontology removes only the unmodified templates it originally added.
 
-*New related...* creates a file for the relation. With the **Shift** key held when you choose the kind of file, Akita asks for a label of the relation first (as when you drop a file on another with Shift pressed).
+## Relations in Folders
 
-A relation connects a file with another file: a book with its author, a PDF bookmark with a page, an ontology with the types it provides.
-You see a relation as a **folder of files**, like any folder: choose *Open related...* in the context menu of a file, pick the kind of relation, and
-a window opens that has one file for each relation.
+SEN represents every relation as a familiar **folder window** so you can browse, sort, and manage connections using the same file-manager skills you already know.
 
-An **ontology** (in the folder `~/config/settings/sen/ontologies`, which the *Ontologies* item of the Deskbar menu opens) is shown as such a folder: it has the icon of a folder of relations, and double-clicking it
-in Akita opens its *Dependency* relations, that is what it defines and what it needs. In the menu *Open related... > Dependency*, choosing a type opens it in FileTypes.
+- Choose **Open related...** from a file's context menu and pick a relation type to open a folder containing one entry for each linked item.
+- Choose **New related...** to create a brand-new file already linked to the current one. Hold **Shift** when choosing the file type to enter a custom label for the relation right away (just like Shift-dropping with Command+drag).
+- **Ontologies** (in `~/config/settings/sen/ontologies`, opened via the Deskbar's **Ontologies** item) appear as relation folders too: double-clicking an ontology in Akita opens its **Dependency** relations (showing what it defines and what it requires), and picking a type under **Open related... › Dependency** opens it in FileTypes.
 
-### A relation file stands for the file it points to
+### A Relation File Stands for the File It Points To
 
-The files in such a window are **placeholders** for the files at the end of the relations. They show the details of the relation in their columns
-(the label, the page of a reference, ...), but they *represent the other file*:
+The items inside a relation folder are **placeholders** representing the linked files at the other end. Their columns display details about the link itself (such as a label or page number), while acting as direct stand-ins for the target file:
 
-* **Double-click** opens the file that the relation points to, not the placeholder. The details of the relation come along: a reference to page 12 of a PDF opens the PDF at page 12.
-* **Open related...** and **Open contained...** on a placeholder show what is related to, or contained in, the file that it points to.
-* **Changing a column** of the placeholder (the label, for example) changes the relation itself.
-* **Deleting** a placeholder removes the relation, not the file it points to. Dropping a file into the window adds a relation to it.
+- **Double-click** opens the linked file itself—carrying any link details along (for example, a bookmark to page 12 of a PDF opens that PDF directly at page 12).
+- **Open related...** and **Open contained...** on a placeholder explore what is connected to, or inside, the linked file.
+- **Editing a column** on the placeholder (such as its label) updates the relation itself.
+- **Deleting** a placeholder removes only the link—not the target file. Conversely, **dragging a file into** the relation window creates a new link to it.
 
-Some relations are read-only, e.g. what an ontology provides: you can look at them, but not change or remove them.
+Some relations are read-only (such as the types defined by an ontology): you can browse them freely, but cannot edit or remove them.
 
-### Folders inside a relation window
+### Folders Inside a Relation Window
 
-A **folder** in a relation window is a relation of its own (a relation with several parts, an *n-ary* relation, e.g. a chapter with its sections). What you do with the folder
-you do with that relation.
+A **folder** appearing inside a relation window represents a multi-part relation of its own (such as a chapter linking together several sections). Actions you perform on that folder apply to that entire relation.
 
-Soon: *New related...* on a relation, or on such a folder, will add another part to it (a binary relation becomes a relation of three files, and so on).
+*Coming soon:* Using **New related...** on a relation or relation folder will let you attach additional items to it (turning a two-item link into a three-item link, and so on).
 
-### Choosing the columns
+### Choosing the Columns
 
-The **Attributes** menu lists the attributes of the type of each file in the window and also those of its *semantic type* (what the plugins found out about the file, e.g. a scientific paper), so you can show them as columns, too.
+Akita's **Attributes** menu includes both each file's regular Haiku attributes and those of its **semantic type** (such as *Scientific paper*), so you can display rich research metadata right in your folder columns.
 
-In the **Attributes** menu, each kind of relation has its own list of columns. A relation window shows all of them at first. In the menu of the column titles (right click),
-Shift+click keeps the menu open so that you can choose several in a row, and choosing the menu of a kind of relation selects all its columns.
+Each type of relation also has its own column group in the **Attributes** menu, all enabled by default when you open a relation window. When right-clicking the column header bar, hold **Shift** while clicking items to keep the menu open and toggle several columns in one go—or click a relation's group name to select all of its columns at once.
