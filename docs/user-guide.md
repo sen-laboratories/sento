@@ -23,6 +23,7 @@ When the SEN server starts, it places its knot icon in the Deskbar.
 - **Right-click** the icon to open the SEN menu:
 
   - **Context**: Lists your configured contexts (stored in `~/config/settings/sen/contexts`), with the active one checked. Choose a context to switch to it, or click **Context** itself to open the contexts folder. To create a new context, use **New related... › Context** in the file manager. Each context has its own [Library](#the-library).
+  - **Journal**: Opens today's [Journal](#journal) entry in your current context (creating it from the active template if needed), with a submenu listing all of your enabled templates.
   - **Classifications** (**Labels**, **Topics**, **Projects**, and so on): Each classification type gets its own submenu. Click a submenu heading to browse all classifications of that kind, or pick a specific entry to open a window of every matching file (for example, *"Files with Label 'Homework'"*—the same view you get from **Open related...** on that classification).
   - **Info**: Displays an overview tree of everything SEN manages across your drives, including installed item types, relation types, and file counts.
   - **Check & Repair**: Scans for problems such as damaged search indexes, broken links to deleted files, items whose type is no longer installed, drives missing an index, or files accidentally sharing the same internal SEN ID.
@@ -32,7 +33,6 @@ When the SEN server starts, it places its knot icon in the Deskbar.
   - **Ontologies**: Lists your installed ontologies. Each expands to show its item types (entities, relations, classifications) and their attributes. Clicking an ontology opens its folder; clicking a type or attribute opens it in FileTypes (using SEN's enhanced FileTypes, `sen_filetypes`, if installed and enabled in Settings). Clicking **Ontologies** itself opens `~/config/settings/sen/ontologies`, showing each ontology's version, description, author, and schema in Akita. **Update** refreshes ontologies from currently installed packages (which also happens automatically at startup and whenever packages are installed or removed).
   - **Graph...**: Opens the interactive [Graph](#the-graph) of your items and their connections.
   - **Flow...**: Launches [Flow](#flow), a calm, animated flight through your graph accompanied by generative music.
-  - **Journal**: Opens today's [Journal](#journal) entry in your current context (creating it from the active template if needed), with a submenu listing all of your enabled templates.
   - **Restart** and **Restart Akita** *(shown if Akita is installed)*: Restarts the SEN server or Akita—useful for picking up updates without logging out (`Restart Akita` does the same as `akita restart`).
   - **Settings**, **About**, and **Quit**: Opens the [Settings window](#the-settings-window), displays version info, or stops the SEN server. Quitting asks for confirmation first: while SEN is stopped, copying files will duplicate their internal IDs and disrupt lookups. SEN remains off until you start it again (`sen start`) or log in next time.
 
@@ -457,26 +457,26 @@ SEN includes a built-in journal stored as plain **Markdown** files (`text/markdo
 ### Opening an Entry
 
 - Right-click the SEN icon in the Deskbar and choose **Journal** to open today's entry—if none exists yet, SEN creates one automatically from the active template.
-- Open the **Journal** submenu to choose from any of your enabled templates; the template that **Journal** would currently select is shown in **bold**. Each template keeps its own separate entry per day, so a morning plan, a daytime log, and an evening reflection can all coexist cleanly.
+- Open the **Journal** submenu to choose from any of your enabled templates; the template that **Journal** would currently select is shown in **bold** (none is bolded when the active rule depends on your location). Each template keeps its own separate entry per day, so a morning plan, a daytime log, and an evening reflection can all coexist cleanly.
 - Double-clicking a journal entry opens it in **Shoji** (while **Open with...** still offers any of your text editors).
 
 ![The Journal submenu in the SEN menu of the Deskbar](images/beta12/deskbar-journal.png)
 
 ### Writing and Editing in Shoji
 
-Opening a journal entry in Shoji displays its **Title**, **Date** (with a pop-up day picker—both past and future dates are allowed), **Kind**, **Tags**, and the Markdown text area itself.
+Opening a journal entry in Shoji displays its **Title**, **Date** (with a day picker—both past and future dates are allowed), **Kind**, **Tags**, and the Markdown text area itself.
 
 - **Four entry kinds:** **log**, **reflection**, **plan**, and **spark** (for creative thoughts, hypotheses, or emerging connections).
 - **Switching kinds safely:** Changing an entry's kind offers to apply a template for the new kind (letting you choose if several templates share that kind) while **preserving everything you have already written**.
-- **Front matter panel:** When enabled in settings, a collapsible **Meta** block appears beside the text showing the file's YAML front matter.
-- **Quick access to settings:** Click **Settings...** directly inside the journal window to configure templates, rules, and styling.
+- **Front matter panel:** When enabled in settings, a collapsible **Meta** block appears above the text area showing the file's YAML front matter.
+- **Quick access to settings:** Click **Settings...** directly inside the journal window—or open **Settings › SEN › Journal** (also under **Plugins › Enrich › SEN Notes (journal)**)—to configure templates, rules, and styling.
 - **Safe alongside external editors:** If another editor modifies the file on disk while you have it open in Shoji, Shoji detects the change and prompts you rather than silently overwriting your edits.
 
 ![A journal entry in Shoji](images/beta12/shoji-journal-entry.png)
 
 ### Tags, Labels, and Front Matter
 
-- **Tags become Labels:** Enter comma-separated tags in the **Tags** field. Whenever you change tags in Shoji—or run **Enrich** on the file—each tag is automatically linked as a **Label** in your current context. Removing a tag unlinks its label, while labels you attached manually and the entry's context stay untouched.
+- **Tags become Labels:** Add tags in Shoji's **Tags** list (double-click to add or edit an entry, **Delete** to remove one—or enter comma-separated tags in YAML front matter or Akita's attribute column). Whenever you change tags in Shoji—or run **Enrich** on the file—each tag is automatically linked as a **Label** in your current context. Removing a tag unlinks its label, while labels you attached manually and the entry's context stay untouched.
 - **Non-destructive front matter:** If a Markdown file contains YAML front matter (`date`, `kind`, `title`, `tags`, or `keywords`), SEN uses it **only to fill attributes that are still empty**. Once an attribute is set, it takes precedence, and SEN never rewrites the body text of your file behind your back.
 
 ### Templates
@@ -489,10 +489,13 @@ Four ready-to-use templates are included out of the box: **Log productivity** (*
 
 ### Automatic Rules: Choosing the Right Template
 
-Clicking **Journal** itself opens the **Default template**—unless a rule matches first. Journal settings include a compact **Rules** table (**+** and **−** to add or remove rows) where each rule combines a **template**, **time of day**, **context**, and **place** (any condition can be set to *"any"*):
+Clicking **Journal** itself opens the **Default template**—unless a rule matches first. Journal settings include a compact **Rules** table (**+** and **−** to add or remove rows) where each row reads as *use this template at this time, in this context, at this place* (any condition can be left open as *Any time*, *Any context*, or *Anywhere*).
 
-- **Times of day:** *morning* (5:00–11:00), *daytime* (11:00–17:00), *evening* (17:00–23:00), and *night* (23:00–5:00).
-- **Place:** Your current city or country, as provided by the [Basho](https://github.com/sen-laboratories/basho) location service.
+Rules only decide **which template gets picked** when you open the journal—they never file or link entries elsewhere (entries are always saved in your current context's Journal), and switching contexts or traveling never creates entries automatically.
+
+- **Time:** *Morning* (5:00–11:00), *Daytime* (11:00–17:00), *Evening* (17:00–23:00), *Night* (23:00–5:00), or *Any time*.
+- **Context:** Matches only while that context is active (or *Any context*).
+- **Place** *(requires Basho)*: Matches only while you are in that city or country, as reported by the optional [Basho](https://github.com/sen-laboratories/basho) location service (or *Anywhere*). New installations of the journal bring Basho along; without it, the settings don't offer this column.
 
 Rules are checked from top to bottom—drag rows to set priority. The first matching rule wins; otherwise SEN falls back to the **Default template**. By default, SEN starts with *Plan day* in the morning, *Log productivity* during the daytime, *Reflection evening* in the evening, and *Creative thought* otherwise.
 
