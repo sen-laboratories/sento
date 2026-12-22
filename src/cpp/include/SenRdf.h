@@ -150,6 +150,39 @@ Prefixes()
 	return prefixes;
 }
 
+/** Other spellings of a namespace that other programs write. What is read is taken as the one of Prefixes(); what SEN writes is that one only. */
+struct Alias {
+	const char*	iri;
+	const char*	canonical;
+};
+
+inline const std::vector<Alias>&
+Aliases()
+{
+	static const std::vector<Alias> aliases = {
+		{"http://schema.org/", "https://schema.org/"},
+		{"https://xmlns.com/foaf/0.1/", "http://xmlns.com/foaf/0.1/"},
+		{"https://purl.org/dc/terms/", "http://purl.org/dc/terms/"},
+		{"https://purl.org/dc/elements/1.1/", "http://purl.org/dc/elements/1.1/"},
+		// (namespaces for SEN that were used before the ontologies named their own)
+		{"https://sen-labs.org/ontology/", ns::kSen},
+		{"https://sen-labs.org/relations/", ns::kSen},
+	};
+	return aliases;
+}
+
+/** The IRI with the namespace that SEN uses (`http://schema.org/name` is `https://schema.org/name`). */
+inline std::string
+Canonical(const std::string& iri)
+{
+	for (const Alias& alias : Aliases()) {
+		const size_t length = strlen(alias.iri);
+		if (iri.compare(0, length, alias.iri) == 0)
+			return alias.canonical + iri.substr(length);
+	}
+	return iri;
+}
+
 namespace detail {
 
 inline bool
@@ -230,8 +263,9 @@ Expand(const std::string& name)
 
 /** The name of the attribute that has the IRI (the opposite of Expand()); an empty string for an IRI that no attribute has (the caller decides). */
 inline std::string
-Compact(const std::string& iri)
+Compact(const std::string& given)
 {
+	const std::string iri = Canonical(given);
 	const std::string sen = ns::kSen;
 	if (iri.compare(0, sen.size(), sen) == 0)
 		return "SEN:" + detail::Decode(iri.substr(sen.size()));
@@ -944,7 +978,14 @@ private:
 
 /** the state of one JSON-LD document that is read: the prefixes of its context, the blank nodes that it makes */
 struct JsonLdReader {
+	/** what a term of the context says about its values */
+	struct Coercion {
+		std::string type;		///< `@id`, `@vocab` or the IRI of a datatype; empty: the value is what it is
+		std::string language;
+	};
+
 	std::map<std::string, std::string>	prefixes;
+	std::map<std::string, Coercion>		coercions;	///< by the term
 	std::string							vocab;
 	std::vector<Quad>*					quads;
 	std::string							error;
@@ -979,17 +1020,37 @@ struct JsonLdReader {
 		for (const auto& member : context.members) {
 			if (member.first == "@vocab" && member.second.type == Json::kString)
 				vocab = member.second.text;
-			else if (member.second.type == Json::kString && member.first[0] != '@')
+			else if (member.second.type == Json::kString && member.first[0] != '@') {
 				prefixes[member.first] = member.second.text;
-			else if (member.second.type == Json::kObject && member.first[0] != '@') {
+				coercions.erase(member.first);
+			} else if (member.second.type == Json::kObject && !member.first.empty() && member.first[0] != '@') {
 				const Json* id = member.second.Find("@id");
 				if (id != nullptr && id->type == Json::kString)
 					prefixes[member.first] = id->text;
+				Coercion coercion;
+				const Json* type = member.second.Find("@type");
+				if (type != nullptr && type->type == Json::kString)
+					coercion.type = type->text;
+				const Json* language = member.second.Find("@language");
+				if (language != nullptr && language->type == Json::kString)
+					coercion.language = language->text;
+				if (!coercion.type.empty() || !coercion.language.empty())
+					coercions[member.first] = coercion;
 			}
 		}
-		// (a prefix may be written with another: expand once)
-		for (auto& entry : prefixes)
-			entry.second = Expand(entry.second, false);
+		// (a term may be written with another, and that one with a third: until nothing changes, but not for ever)
+		for (int pass = 0; pass < 8; pass++) {
+			bool changed = false;
+			for (auto& entry : prefixes) {
+				const std::string expanded = Expand(entry.second, false);
+				if (expanded != entry.second && expanded.size() < 4096) {
+					entry.second = expanded;
+					changed = true;
+				}
+			}
+			if (!changed)
+				break;
+		}
 	}
 
 	Term NodeTerm(const std::string& id) const
@@ -1000,7 +1061,7 @@ struct JsonLdReader {
 	}
 
 	/** reads a value of a property: adds the statement; a node object inside is read as a node of its own */
-	void ReadValue(const Term& subject, const Term& predicate, const Json& value, const Term& graph, const std::string& language)
+	void ReadValue(const Term& subject, const Term& predicate, const Json& value, const Term& graph, const std::string& language, const Coercion& coercion)
 	{
 		Quad quad;
 		quad.subject = subject;
@@ -1008,7 +1069,16 @@ struct JsonLdReader {
 		quad.graph = graph;
 		switch (value.type) {
 			case Json::kString:
-				quad.object = language.empty() ? Literal(value.text) : Language(value.text, language);
+				if (coercion.type == "@id")
+					quad.object = NodeTerm(value.text);
+				else if (coercion.type == "@vocab")
+					quad.object = Iri(Expand(value.text, true));
+				else if (!coercion.type.empty() && coercion.type[0] != '@')
+					quad.object = Typed(value.text, Expand(coercion.type, true));
+				else if (!coercion.language.empty())
+					quad.object = Language(value.text, coercion.language);
+				else
+					quad.object = language.empty() ? Literal(value.text) : Language(value.text, language);
 				break;
 			case Json::kNumber:
 				quad.object = Typed(value.text, std::string(ns::kXsd) + (value.text.find_first_of(".eE") == std::string::npos ? "integer" : "double"));
@@ -1018,7 +1088,7 @@ struct JsonLdReader {
 				break;
 			case Json::kArray:
 				for (const Json& item : value.items)
-					ReadValue(subject, predicate, item, graph, language);
+					ReadValue(subject, predicate, item, graph, language, coercion);
 				return;
 			case Json::kObject:
 			{
@@ -1041,10 +1111,12 @@ struct JsonLdReader {
 						quad.object = Literal(text);
 					break;
 				}
-				if (value.Find("@list") != nullptr || value.Find("@set") != nullptr) {
-					skipped++;
-					if (error.empty())
-						error = "lists (@list, @set) are not read";
+				// (`@set` and `@list` are the values of the property; the order of a list is that of the statements)
+				const Json* set = value.Find("@set");
+				if (set == nullptr)
+					set = value.Find("@list");
+				if (set != nullptr) {
+					ReadValue(subject, predicate, *set, graph, language, coercion);
 					return;
 				}
 				const Json* id = value.Find("@id");
@@ -1104,7 +1176,8 @@ struct JsonLdReader {
 				skipped++;
 				continue;
 			}
-			ReadValue(subject, Iri(Expand(key, true)), member.second, graph, "");
+			const auto coercion = coercions.find(key);
+			ReadValue(subject, Iri(Expand(key, true)), member.second, graph, "", coercion == coercions.end() ? Coercion() : coercion->second);
 		}
 	}
 
@@ -1124,7 +1197,7 @@ struct JsonLdReader {
 
 /**
  * Reads JSON-LD (the statements are added to `quads`): the form that WriteJsonLd() writes, and the common forms of other programs (an object or an array of node objects, `@graph`, a
- * context with prefixes and `@vocab`, `@type`, `@id`, value objects, nested nodes). What it does not read (`@list`, `@set`, remote contexts, `@reverse`...) is skipped and counted.
+ * context with prefixes and `@vocab`, `@type`, `@id`, value objects, nested nodes). What it does not read (remote contexts, `@reverse`...) is skipped and counted.
  * @return how many parts were skipped, or -1 if it is not JSON (the reason in `error`)
  */
 inline int

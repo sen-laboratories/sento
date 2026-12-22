@@ -174,4 +174,28 @@ TEST(ReadForeignJsonLd)
 	CHECK(!error.empty());
 }
 
+TEST(OtherSpellingsOfANamespaceAreRead)
+{
+	CHECK_STR(Compact("http://schema.org/name"), "schema:name");
+	CHECK_STR(Compact("https://xmlns.com/foaf/0.1/name"), "foaf:name");
+	CHECK_STR(Compact("https://purl.org/dc/terms/title"), "dcterms:title");
+	CHECK_STR(Expand("schema:name"), "https://schema.org/name");
+}
+
+TEST(TheContextOfJsonLdSaysWhatAValueIs)
+{
+	std::vector<Quad> quads;
+	std::string error;
+	CHECK_EQ(ParseJsonLd(R"({"@context": {"a": "urn:a:", "b": "a:b/", "link": {"@id": "b:link", "@type": "@id"}, "day": {"@id": "urn:day", "@type": "http://www.w3.org/2001/XMLSchema#date"}},
+		"@id": "urn:s", "link": ["urn:o1", "a:o2"], "day": "2026-12-22", "a:list": {"@list": ["x", "y"]}, "a:set": {"@set": ["z"]}})", &quads, &error), 0);
+	CHECK_EQ(quads.size(), static_cast<size_t>(6));
+	if (quads.size() != 6)
+		return;
+	CHECK(quads[0] == Statement(Iri("urn:s"), "urn:a:b/link", Iri("urn:o1")));
+	CHECK(quads[1] == Statement(Iri("urn:s"), "urn:a:b/link", Iri("urn:a:o2")));
+	CHECK(quads[2] == Statement(Iri("urn:s"), "urn:day", Typed("2026-12-22", "http://www.w3.org/2001/XMLSchema#date")));
+	CHECK(quads[3] == Statement(Iri("urn:s"), "urn:a:list", Literal("x")));
+	CHECK(quads[5] == Statement(Iri("urn:s"), "urn:a:set", Literal("z")));
+}
+
 TEST_MAIN()

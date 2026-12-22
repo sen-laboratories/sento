@@ -6,7 +6,7 @@
 /** Tests of SenExchange.h: the objects of SEN as statements and back. Plain C++, no Haiku API. */
 
 #include "TestHarness.h"
-#include "../src/cpp/include/SenExchange.h"
+#include "../src/cpp/include/SenAttribution.h"
 
 using namespace sen::exchange;
 using sen::rdf::WriteNQuads;
@@ -291,7 +291,13 @@ TEST(Time)
 	CHECK(IsoToTime("2026-12-11T21:15:00+01:00", &seconds) && seconds == 1797020100);
 	CHECK(IsoToTime("2026-12-11T20:15:00.250", &seconds) && seconds == 1797020100);
 	CHECK(IsoToTime("1969-12-31T00:00:00Z", &seconds) && seconds == -86400);
-	CHECK(!IsoToTime("2026-12-11", &seconds));
+	// a day, a month or a year alone is its first moment
+	CHECK(IsoToTime("2026-12-11", &seconds) && seconds == 1796947200);
+	CHECK(IsoToTime("1945-07", &seconds) && TimeToIso(seconds) == "1945-07-01T00:00:00Z");
+	CHECK(IsoToTime("1843", &seconds) && TimeToIso(seconds) == "1843-01-01T00:00:00Z");
+	CHECK(!IsoToTime("2026-13-11", &seconds));
+	CHECK(!IsoToTime("2026-12-11 or so", &seconds));
+	CHECK(!IsoToTime("12", &seconds));
 	CHECK(!IsoToTime("yesterday", &seconds));
 	for (int64_t value : {0LL, 1LL, 86399LL, 86400LL, 951782400LL, 1797020100LL, 4102444800LL, -1LL, -2208988800LL}) {
 		CHECK(IsoToTime(TimeToIso(value), &seconds) && seconds == value);
@@ -368,6 +374,98 @@ TEST(OntologiesTypesAndOriginAreWrittenAndRead)
 	Dataset original = dataset;
 	original.entities.clear();
 	CHECK_STR(WriteNQuads(ToQuads(again)), WriteNQuads(ToQuads(original)));
+}
+
+TEST(TheSourcesOfAnObjectAndTheSharerAreSaid)
+{
+	Dataset dataset;
+	dataset.creator = "A. Sharer";
+	dataset.license = "https://creativecommons.org/licenses/by/4.0/";
+	dataset.rights = "Ask before commercial use.";
+	Entity place;
+	place.id = "03DMJS5M7PM21";
+	place.mimeType = "entity/x-vnd.sen-labs.entity.place";
+	place.fileName = "Vienna";
+	place.attributes = {Text("schema:sameAs", "https://www.openstreetmap.org/relation/109166,https://www.wikidata.org/wiki/Q1741"),
+		Text("dc:description", "A note about openstreetmap.org without a link"), Text("schema:creditText", "A. Author, CC BY-SA 4.0 (Wikimedia Commons)")};
+	dataset.entities.push_back(place);
+
+	const std::vector<const sen::sources::Source*> used = SourcesOf(place.attributes);
+	CHECK_EQ(used.size(), static_cast<size_t>(3));
+	const std::string text = WriteNQuads(ToQuads(dataset));
+	CHECK(text.find("<urn:sen:03DMJS5M7PM21> <http://www.w3.org/ns/prov#wasDerivedFrom> <https://www.openstreetmap.org/> .") != std::string::npos);
+	CHECK(text.find("<https://sen-labs.org/ns/sen#dataset> <http://www.w3.org/ns/prov#wasDerivedFrom> <https://www.wikidata.org/> .") != std::string::npos);
+	CHECK(text.find("<https://www.openstreetmap.org/> <http://purl.org/dc/terms/license> <https://opendatacommons.org/licenses/odbl/1-0/> .") != std::string::npos);
+	CHECK(text.find("<https://sen-labs.org/ns/sen#dataset> <http://purl.org/dc/terms/license> <https://creativecommons.org/licenses/by/4.0/> .") != std::string::npos);
+
+	std::vector<sen::rdf::Quad> quads;
+	CHECK_EQ(ParseNQuads(text, &quads), static_cast<size_t>(0));
+	const Dataset back = FromQuads(quads);
+	CHECK_EQ(back.ignored, static_cast<size_t>(0));
+	CHECK_STR(back.creator, "A. Sharer");
+	CHECK_STR(back.license, "https://creativecommons.org/licenses/by/4.0/");
+	CHECK_STR(back.rights, "Ask before commercial use.");
+	CHECK_EQ(back.entities.size(), static_cast<size_t>(1));
+	if (back.entities.size() == 1)
+		CHECK_EQ(back.entities[0].attributes.size(), place.attributes.size());
+}
+
+TEST(TheCreditsSayWhatIsNotKnown)
+{
+	Dataset dataset;
+	dataset.title = "History";
+	Entity person;
+	person.id = "03DMJS5M7PM21";
+	person.mimeType = "entity/x-vnd.sen-labs.entity.person";
+	person.fileName = "Ada | Lovelace";
+	person.attributes = {Text("schema:image", "https://commons.wikimedia.org/wiki/Special:FilePath/Ada.jpg"), Text("schema:creditText", "Wikidata")};
+	dataset.entities.push_back(person);
+	Entity institution;
+	institution.id = "03DMJS5M7PM22";
+	institution.mimeType = "entity/x-vnd.sen-labs.entity.institution";
+	institution.fileName = "Cambridge";
+	institution.picture = true;		// (a logo that is stored, with nothing said of it)
+	dataset.entities.push_back(institution);
+	Entity paper;
+	paper.id = "03DMJS5M7PM23";
+	paper.mimeType = "application/pdf";
+	paper.fileName = "Notes.pdf";
+	paper.content = "urn:sha256:00";
+	dataset.entities.push_back(paper);
+
+	Gaps gaps;
+	const std::string text = AttributionText(dataset, &gaps);
+	CHECK_EQ(gaps.pictures, static_cast<size_t>(2));
+	CHECK_EQ(gaps.files, static_cast<size_t>(1));
+	CHECK(text.find("# Attribution: History") == 0);
+	CHECK(text.find("Shared by: not stated") != std::string::npos);
+	CHECK(text.find("Ada \\| Lovelace") != std::string::npos);
+	CHECK(text.find("Pictures without a recorded licence: 2.") != std::string::npos);
+	CHECK(text.find("Wikimedia Commons") != std::string::npos);
+	CHECK(RightsOf(dataset, person).empty());
+
+	dataset.creator = "A. Sharer";
+	dataset.license = "https://creativecommons.org/licenses/by/4.0/";
+	dataset.entities[0].attributes.push_back(Text("schema:license", "CC BY-SA 4.0"));
+	AttributionText(dataset, &gaps);
+	CHECK_EQ(gaps.pictures, static_cast<size_t>(1));
+	CHECK(AttributionText(dataset).find("[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)") != std::string::npos);
+	CHECK_STR(RightsOf(dataset, dataset.entities[0]), "Shared by A. Sharer under CC BY 4.0. Data from Wikidata (CC0 1.0), Wikimedia Commons stays under its own terms.");
+}
+
+TEST(ALinkThatIsWrittenAsAnIriIsAValue)
+{
+	std::vector<sen::rdf::Quad> quads;
+	ParseNQuads("<urn:sen:03DMJS5M7PM21> <https://sen-labs.org/ns/sen#mimeType> \"entity/x-vnd.sen-labs.entity.person\" .\n"
+		"<urn:sen:03DMJS5M7PM21> <https://schema.org/sameAs> <https://orcid.org/0000-0001-2345-6789> .\n", &quads);
+	const Dataset back = FromQuads(quads);
+	CHECK_EQ(back.entities.size(), static_cast<size_t>(1));
+	if (back.entities.size() != 1)
+		return;
+	const Property* sameAs = Find(back.entities[0].attributes, "schema:sameAs");
+	CHECK(sameAs != nullptr);
+	if (sameAs != nullptr)
+		CHECK_STR(sameAs->value.text, "https://orcid.org/0000-0001-2345-6789");
 }
 
 TEST_MAIN()

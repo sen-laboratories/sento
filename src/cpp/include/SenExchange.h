@@ -25,10 +25,18 @@
  * provenance). A property that is a message of its own (`oa:hasTarget` with its selectors) is a node `<relation>/<name>[.n]` with the properties of the message.
  * Nothing in it is a blank node: the nodes keep their names when two files are merged. If the type of the relation has a predicate in an ontology
  * (`schema:isBasedOn`), the statement `<source> <predicate> <target>` is written as well, so that a reader who does not know SEN's relation nodes sees the link.
+ *
+ * **Lists of things** that a file keeps in one message (the authors of a paper `schema:author`, the places to read it `schema:encoding`) are written as one node for
+ * each, with its class (`schema:Person`, `schema:MediaObject`), and are put together again when they are read.
+ *
+ * **Where it comes from** (SenSources.h): an object that refers to a record of a service (Wikidata, OpenStreetMap, ...) has `prov:wasDerivedFrom` the service, and
+ * the node of the dataset names each of them once, with its licence and the line that goes with its data. Who shared the dataset and under which licence
+ * (`dcterms:creator`, `dcterms:license`, `dcterms:rights` of the node) is said if the caller gave it.
  */
 
 #include "SenId.h"
 #include "SenRdf.h"
+#include "SenSources.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -71,6 +79,7 @@ inline const std::string kOntologyIri	= "https://sen-labs.org/ns/ontology/";	///
 inline const std::string kActivityIri	= "urn:sen:export:";					///< + the time of the export
 inline const std::string kAgentIri		= std::string(rdf::ns::kSen) + "server";
 inline const std::string kPackage		= std::string(rdf::ns::kSen) + "package";
+inline const std::string kDerivedFrom	= kProv + "wasDerivedFrom";
 }	// namespace meta
 
 
@@ -118,6 +127,7 @@ struct Entity {
 	std::vector<Property>	attributes;
 	std::string				content;		///< the IRI of the bytes of the file in the exchange, empty if they are not part of it
 	int64_t					contentSize = -1;
+	bool					picture = false;	///< the file shows a picture of its own that is not in the exchange (a thumbnail); not written, for the list of credits
 };
 
 /** One relation: stored at the source, as SEN:REL:<type> with the target's id and these properties. */
@@ -155,6 +165,9 @@ struct Dataset {
 	std::string				generatedAt;	///< when it was made (ISO time): `prov:generatedAtTime`; empty: no description of the origin is written
 	std::string				software;		///< what made it (`SEN Server 1.0.0-beta.11`): a `prov:SoftwareAgent`
 	std::string				title;			///< what the dataset is called (the contexts that were exported): written as `dcterms:title` of `sen:dataset`; a suggestion for the name of a context on import
+	std::string				creator;		///< who shares it (`dcterms:creator`), empty if not said
+	std::string				license;		///< the IRI of the licence that the creator gives for their own work (`dcterms:license`), empty if none
+	std::string				rights;			///< what the recipient has to know about it, in words (`dcterms:rights`)
 	std::vector<std::string> notes;			///< what could not be taken over (read: statements that are no attribute of SEN), at most a few lines
 	size_t					ignored = 0;	///< how many statements of that kind
 };
@@ -190,11 +203,71 @@ TimeToIso(int64_t seconds)
 	return buffer;
 }
 
-/** The seconds since 1970 of a time as xsd:dateTime writes it (fraction of a second dropped, `Z` or `+hh:mm`; no zone is UTC). @return false if it is none */
+namespace detail {
+
+/** civil date -> days since 1970 (H. Hinnant) */
+inline int64_t
+DaysFromCivil(int year, int month, int day)
+{
+	const int64_t y = month <= 2 ? year - 1 : year;
+	const int64_t era = (y >= 0 ? y : y - 399) / 400;
+	const int64_t yearOfEra = y - era * 400;
+	const int64_t dayOfYear = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1;
+	const int64_t dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear;
+	return era * 146097 + dayOfEra - 719468;
+}
+
+/** `1815`, `1945-07`, `1815-12-10` (with `-` before a year before the era, `Z` after it): the parts that are missing are the first */
+inline bool
+ParseDay(const std::string& text, int* year, int* month, int* day)
+{
+	size_t at = 0, end = text.size();
+	if (end > 0 && text[end - 1] == 'Z')
+		end--;
+	const bool before = at < end && text[at] == '-';
+	if (before)
+		at++;
+	auto number = [&](size_t least, size_t most, int* out) {
+		size_t digits = 0;
+		int value = 0;
+		while (at < end && text[at] >= '0' && text[at] <= '9' && digits < most) {
+			value = value * 10 + (text[at++] - '0');
+			digits++;
+		}
+		*out = value;
+		return digits >= least;
+	};
+	*month = 1;
+	*day = 1;
+	if (!number(4, 6, year))
+		return false;
+	if (before)
+		*year = -*year;
+	if (at < end) {
+		if (text[at++] != '-' || !number(2, 2, month))
+			return false;
+		if (at < end && (text[at++] != '-' || !number(2, 2, day)))
+			return false;
+	}
+	return at == end && *month >= 1 && *month <= 12 && *day >= 1 && *day <= 31;
+}
+
+}	// namespace detail
+
+/**
+ * The seconds since 1970 of a time as xsd:dateTime writes it (fraction of a second dropped, `Z` or `+hh:mm`; no zone is UTC), or of a day, a month or a year alone
+ * (xsd:date, gYearMonth, gYear): the first moment of it. @return false if it is none
+ */
 inline bool
 IsoToTime(const std::string& text, int64_t* seconds)
 {
 	int year, month, day, hour, minute, second;
+	if (text.find('T') == std::string::npos) {
+		if (!detail::ParseDay(text, &year, &month, &day))
+			return false;
+		*seconds = detail::DaysFromCivil(year, month, day) * 86400;
+		return true;
+	}
 	int length = 0;
 	if (sscanf(text.c_str(), "%d-%d-%dT%d:%d:%d%n", &year, &month, &day, &hour, &minute, &second, &length) != 6 || length <= 0)
 		return false;
@@ -220,14 +293,7 @@ IsoToTime(const std::string& text, int64_t* seconds)
 	}
 	if (at < text.size() && text[at] != 'Z')
 		return false;
-	// civil date -> days (H. Hinnant)
-	const int64_t y = month <= 2 ? year - 1 : year;
-	const int64_t era = (y >= 0 ? y : y - 399) / 400;
-	const int64_t yearOfEra = y - era * 400;
-	const int64_t dayOfYear = (153 * (month > 2 ? month - 3 : month + 9) + 2) / 5 + day - 1;
-	const int64_t dayOfEra = yearOfEra * 365 + yearOfEra / 4 - yearOfEra / 100 + dayOfYear;
-	const int64_t days = era * 146097 + dayOfEra - 719468;
-	*seconds = days * 86400 + hour * 3600 + minute * 60 + second - offset;
+	*seconds = detail::DaysFromCivil(year, month, day) * 86400 + hour * 3600 + minute * 60 + second - offset;
 	return true;
 }
 
@@ -379,7 +445,128 @@ AddProperties(std::vector<rdf::Quad>* quads, const rdf::Term& node, const std::v
 	}
 }
 
+/** A message that holds a list of things, each a message of the same name: written as one node for each. */
+struct Wrapper {
+	const char*	attribute;	///< the attribute of the file
+	const char*	entry;		///< the name of each message in it
+	const char*	klass;		///< the class of the node of one
+};
+
+inline const Wrapper kWrappers[] = {
+	{"schema:author", "schema:author", "https://schema.org/Person"},
+	{"schema:encoding", "schema:MediaObject", "https://schema.org/MediaObject"},
+};
+
+/** the wrapper that the property is, or NULL: its name is that of one, and it holds nothing but the entries */
+inline const Wrapper*
+WrapperOf(const Property& property)
+{
+	if (property.value.type != Value::kGroup || property.value.group.empty())
+		return nullptr;
+	for (const Wrapper& wrapper : kWrappers) {
+		if (property.name != wrapper.attribute)
+			continue;
+		for (const Property& child : property.value.group) {
+			if (child.name != wrapper.entry || child.value.type != Value::kGroup)
+				return nullptr;
+		}
+		return &wrapper;
+	}
+	return nullptr;
+}
+
+/** the statements of the attributes of an entity: as AddProperties(), with the lists of things written as a node for each */
+inline void
+AddAttributes(std::vector<rdf::Quad>* quads, const rdf::Term& node, const std::vector<Property>& attributes)
+{
+	std::vector<Property> plain;
+	for (const Property& attribute : attributes) {
+		const Wrapper* wrapper = WrapperOf(attribute);
+		if (wrapper == nullptr) {
+			plain.push_back(attribute);
+			continue;
+		}
+		int count = 0;
+		for (const Property& entry : attribute.value.group) {
+			std::string child = node.value + "/" + rdf::detail::Encode(attribute.name);
+			if (count > 0)
+				child += "." + std::to_string(count);
+			count++;
+			quads->push_back(rdf::MakeQuad(node, Predicate(attribute.name), rdf::Iri(child)));
+			quads->push_back(rdf::MakeQuad(rdf::Iri(child), rdf::Iri(pred::kType), rdf::Iri(wrapper->klass)));
+			AddProperties(quads, rdf::Iri(child), entry.value.group);
+		}
+	}
+	AddProperties(quads, node, plain);
+}
+
+/** the reverse of AddAttributes(): the nodes of a list of things are put into one message again */
+inline void
+WrapAttributes(std::vector<Property>* attributes)
+{
+	for (const Wrapper& wrapper : kWrappers) {
+		Property list;
+		list.name = wrapper.attribute;
+		list.value.type = Value::kGroup;
+		std::vector<Property> rest;
+		size_t position = 0;
+		for (const Property& attribute : *attributes) {
+			bool entry = attribute.name == wrapper.attribute && attribute.value.type == Value::kGroup;
+			// (a node that holds entries is the message itself, not one of them)
+			for (size_t i = 0; entry && i < attribute.value.group.size(); i++)
+				entry = !(attribute.value.group[i].name == wrapper.entry && attribute.value.group[i].value.type == Value::kGroup);
+			if (!entry) {
+				rest.push_back(attribute);
+				continue;
+			}
+			if (list.value.group.empty())
+				position = rest.size();
+			Property one = attribute;
+			one.name = wrapper.entry;
+			list.value.group.push_back(one);
+		}
+		if (list.value.group.empty())
+			continue;
+		rest.insert(rest.begin() + position, list);
+		attributes->swap(rest);
+	}
+}
+
+inline void
+CollectSources(const std::vector<Property>& properties, std::set<const sources::Source*>* found)
+{
+	for (const Property& property : properties) {
+		if (property.value.type == Value::kGroup) {
+			CollectSources(property.value.group, found);
+			continue;
+		}
+		for (const sources::Source* source : sources::Match(property.name, property.value.text))
+			found->insert(source);
+	}
+}
+
+/** in the order of the table of sources */
+inline std::vector<const sources::Source*>
+Ordered(const std::set<const sources::Source*>& found)
+{
+	std::vector<const sources::Source*> ordered;
+	for (const sources::Source& source : sources::All()) {
+		if (found.count(&source) != 0)
+			ordered.push_back(&source);
+	}
+	return ordered;
+}
+
 }	// namespace detail
+
+/** the sources that the attributes of an entity refer to */
+inline std::vector<const sources::Source*>
+SourcesOf(const std::vector<Property>& properties)
+{
+	std::set<const sources::Source*> found;
+	detail::CollectSources(properties, &found);
+	return detail::Ordered(found);
+}
 
 /** The statements of the dataset, in a fixed order (entities by id, relations by node), so that the same dataset is always the same text. */
 inline std::vector<rdf::Quad>
@@ -388,7 +575,14 @@ ToQuads(const Dataset& dataset)
 	std::vector<rdf::Quad> quads;
 	if (!dataset.title.empty())
 		quads.push_back(rdf::MakeQuad(rdf::Iri(kDatasetIri), rdf::Iri(kTitleIri), rdf::Literal(dataset.title)));
+	if (!dataset.creator.empty())
+		quads.push_back(rdf::MakeQuad(rdf::Iri(kDatasetIri), rdf::Iri(meta::kDcterms + "creator"), rdf::Literal(dataset.creator)));
+	if (!dataset.license.empty())
+		quads.push_back(rdf::MakeQuad(rdf::Iri(kDatasetIri), rdf::Iri(meta::kDcterms + "license"), rdf::Iri(dataset.license)));
+	if (!dataset.rights.empty())
+		quads.push_back(rdf::MakeQuad(rdf::Iri(kDatasetIri), rdf::Iri(meta::kDcterms + "rights"), rdf::Literal(dataset.rights)));
 	detail::AddMetadata(&quads, dataset);
+	std::set<const sources::Source*> used;
 
 	std::vector<const Entity*> entities;
 	for (const Entity& entity : dataset.entities)
@@ -405,7 +599,11 @@ ToQuads(const Dataset& dataset)
 			quads.push_back(rdf::MakeQuad(node, rdf::Iri(pred::kSemanticType), rdf::Literal(entity->semanticType)));
 		if (!entity->fileName.empty())
 			quads.push_back(rdf::MakeQuad(node, rdf::Iri(pred::kFileName), rdf::Literal(entity->fileName)));
-		detail::AddProperties(&quads, node, entity->attributes);
+		detail::AddAttributes(&quads, node, entity->attributes);
+		for (const sources::Source* source : SourcesOf(entity->attributes)) {
+			used.insert(source);
+			quads.push_back(rdf::MakeQuad(node, rdf::Iri(meta::kDerivedFrom), rdf::Iri(source->iri)));
+		}
 		if (!entity->content.empty()) {
 			quads.push_back(rdf::MakeQuad(node, rdf::Iri(pred::kContent), rdf::Iri(entity->content)));
 			if (entity->contentSize >= 0)
@@ -427,8 +625,22 @@ ToQuads(const Dataset& dataset)
 		quads.push_back(rdf::MakeQuad(node, rdf::Iri(pred::kSource), source));
 		quads.push_back(rdf::MakeQuad(node, rdf::Iri(pred::kTarget), target));
 		detail::AddProperties(&quads, node, relation->properties);
+		for (const sources::Source* from : SourcesOf(relation->properties))
+			used.insert(from);
 		if (!relation->predicate.empty())
 			quads.push_back(rdf::MakeQuad(source, rdf::Iri(relation->predicate), target));
+	}
+
+	// the sources, each once: the dataset is derived from them
+	for (const sources::Source* source : detail::Ordered(used)) {
+		const rdf::Term node = rdf::Iri(source->iri);
+		quads.push_back(rdf::MakeQuad(rdf::Iri(kDatasetIri), rdf::Iri(meta::kDerivedFrom), node));
+		quads.push_back(rdf::MakeQuad(node, rdf::Iri(pred::kType), rdf::Iri(meta::kProv + "Entity")));
+		quads.push_back(rdf::MakeQuad(node, rdf::Iri(kTitleIri), rdf::Literal(source->title)));
+		if (source->license[0] != '\0')
+			quads.push_back(rdf::MakeQuad(node, rdf::Iri(meta::kDcterms + "license"), rdf::Iri(source->license)));
+		if (source->terms[0] != '\0')
+			quads.push_back(rdf::MakeQuad(node, rdf::Iri(meta::kDcterms + "rights"), rdf::Literal(source->terms)));
 	}
 	return quads;
 }
@@ -464,6 +676,14 @@ ValueOf(const rdf::Term& literal)
 		value.type = Value::kBool;
 	else if (local == "dateTime")
 		value.type = Value::kTime;
+	else if (local == "date" || local == "gYearMonth" || local == "gYear") {
+		// a day, a month or a year alone is the first moment of it
+		int64_t seconds;
+		if (IsoToTime(literal.value, &seconds)) {
+			value.type = Value::kTime;
+			value.text = TimeToIso(seconds);
+		}
+	}
 	return value;
 }
 
@@ -492,6 +712,12 @@ ReadMetadata(const std::string& iri, const std::vector<const rdf::Quad*>& statem
 
 	if (iri == kDatasetIri) {
 		dataset->title = literal(kTitleIri);
+		dataset->creator = literal(meta::kDcterms + "creator");
+		dataset->rights = literal(meta::kDcterms + "rights");
+		for (const rdf::Quad* quad : statements) {
+			if (quad->predicate.value == meta::kDcterms + "license")
+				dataset->license = quad->object.value;
+		}
 		dataset->generatedAt = literal(meta::kProv + "generatedAtTime");
 		return true;
 	}
@@ -570,6 +796,11 @@ struct Reader {
 				used.insert(quad);
 				continue;
 			}
+			// (where it comes from is found again from the attributes when it is written)
+			if (depth == 0 && predicate == meta::kDerivedFrom && quad->object.kind == rdf::Kind::kIri && sources::ByIri(quad->object.value) != nullptr) {
+				used.insert(quad);
+				continue;
+			}
 			const std::string name = rdf::Compact(predicate);
 			if (name.empty())
 				continue;	// (a predicate that no attribute has)
@@ -580,8 +811,16 @@ struct Reader {
 				// a message of the node: its IRI is <node>/<name>[.n]
 				const std::string prefix = node + "/" + rdf::detail::Encode(name);
 				const std::string& child = quad->object.value;
-				if (child.compare(0, prefix.size(), prefix) != 0)
+				if (child.compare(0, prefix.size(), prefix) != 0) {
+					// an IRI that is no node of the data is a value (a link: `schema:sameAs <https://...>`)
+					if (predicate != pred::kType && child.compare(0, 8, "urn:sen:") != 0 && Describe(child) == nullptr) {
+						Value value;
+						value.text = child;
+						found.push_back({name, value, order++});
+						used.insert(quad);
+					}
 					continue;
+				}
 				long index = 0;
 				if (child.size() > prefix.size()) {
 					char* end = nullptr;
@@ -644,6 +883,11 @@ FromQuads(const std::vector<rdf::Quad>& quads)
 				reader.used.insert(quad);
 			continue;
 		}
+		if (sources::ByIri(iri) != nullptr) {
+			for (const rdf::Quad* quad : statements)
+				reader.used.insert(quad);
+			continue;
+		}
 		if (IsRelationIri(iri)) {
 			const std::string type = detail::Reader::LiteralValue(statements, pred::kRelationType);
 			if (type.empty())
@@ -690,6 +934,7 @@ FromQuads(const std::vector<rdf::Quad>& quads)
 				entity.contentSize = atoll(quad->object.value.c_str());
 		}
 		reader.ReadProperties(iri, statements, &entity.attributes, entitySpecial, 0);
+		detail::WrapAttributes(&entity.attributes);
 		dataset.entities.push_back(entity);
 	}
 
