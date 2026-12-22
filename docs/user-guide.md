@@ -146,10 +146,11 @@ Press **V** to open the **Render movie** dialog and export a flight as video. Mo
 
 ![The Render movie dialog](images/beta12/flow-render-movie.png)
 
-**Basic settings**
+**Movie**
 
 - **Theme:** Choose **Auto-Cycle** (which switches to a new theme each time the flight enters a new Context—just like pressing **A** in Flow, starting with the theme currently playing) or pick any one of the seven themes. By default, it matches whichever mode is currently active in Flow.
-- **Length:** 10 seconds to 10 minutes, or **As long as the Contexts need**: the flight visits each chosen context once, shows everything in it once, and the movie ends by itself.
+- **Rotation:** Soft turns of the view during the flight, each with a change of direction towards another dense part of the graph, like pressing **R** in Flow. It is **Off** by default; choose **Now and then** or **Often** to turn it on.
+- **Length:** 10 seconds to 10 minutes, or **Complete tour**: the flight visits each chosen context once, shows everything in it once, and the movie ends by itself.
 - **Size** (854 × 480, 1280 × 720, or 1920 × 1080—limited to sizes that fit your screen), **Speed** (24, 25, or 30 fps), and **Format** (Matroska, AVI, or Ogg Theora).
 
 **Scope** (what the movie shows)
@@ -160,7 +161,7 @@ Press **V** to open the **Render movie** dialog and export a flight as video. Mo
 
 **Output**
 
-- **Export theme music:** Generates the matching soundtrack using Flow's synthesizer and saves it as a **WAV file** alongside the video (for example, `SEN Flow.mkv` and `SEN Flow.wav`). Haiku's media system cannot yet embed audio tracks directly into these video formats, so combine or play the two files together in your video editor or player.
+- **Export theme music:** Generates the matching soundtrack using Flow's synthesizer, fading out at the end of the movie, and saves it as a **WAV file** alongside the video (for example, `SEN Flow.mkv` and `SEN Flow.wav`). Haiku's media system cannot yet embed audio tracks directly into these video formats, so combine or play the two files together in your video editor or player.
 - **File:** Where the movie is written. **Choose...** opens a file panel.
 
 **Attribution / End Credits**
@@ -173,7 +174,7 @@ Press **V** to open the **Render movie** dialog and export a flight as video. Mo
 **While the movie renders**
 
 - **Background rendering:** Recording runs in a hidden second instance of Flow so your live flight continues uninterrupted. The dialog closes and a progress bar (*"Rendering movie..."*) appears over the screen. Click the bar at any time to stop early and keep everything rendered so far. When the movie is done, Flow tells you over the flight.
-- **Safe shutdown:** If you quit Flow while a video is rendering, a brief notice appears while Flow finishes writing the file cleanly to disk so it remains playable.
+- **Closing Flow:** The movie does not depend on the Flow window. You can close Flow and the rendering goes on in the background. When you open Flow again, the progress bar is back, and you can stop the movie there as before. If Flow is closed when the movie is done, a system notification tells you; click it to open the movie.
 
 Your movie settings are saved automatically for next time.
 
