@@ -13,6 +13,7 @@
  * scripts that make the packages read the same resource, so that everything says the same:
  *
  *     rdef: major 1, middle 0, minor 0, variety B_APPV_BETA, internal 4    ->  1.0.0-beta.4   (package 1.0.0~beta4)
+ *     rdef: major 1, middle 0, minor 0, variety B_APPV_GAMMA, internal 1   ->  1.0.0-rc.1     (package 1.0.0~rc1; SEN names a gamma release a release candidate)
  *     rdef: major 2, middle 0, minor 0, variety B_APPV_DEVELOPMENT, internal 1  ->  2.0.0-develop.1  (package 2.0.0~develop.1)
  *     rdef: major 1, middle 0, minor 0, variety B_APPV_FINAL                   ->  1.0.0
  *
@@ -35,7 +36,7 @@ VersionStageName(uint32 variety)
 		case 0:	return "develop";
 		case 1:	return "alpha";
 		case 2:	return "beta";
-		case 3:	return "gamma";
+		case 3:	return "rc";	// gamma: the release candidate
 		case 4:	return "gm";	// golden master
 		default:	return "";	// final
 	}
