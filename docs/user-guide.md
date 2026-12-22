@@ -152,6 +152,10 @@ Press **V** to open the **Render movie** dialog and export a flight as video. Mo
 - **Time frame** *(review mode)*: Filter the flight to items modified within a chosen period (*Last week*, *Last month*, *Last quarter*, *Last 6 months*, or *Last year*, plus the items connected to them; *Everything* includes your whole graph). If nothing changed during that window, Flow lets you know and skips rendering.
 - **Access:** Tick the [access levels](#access-levels) that the movie may show. Only **Public** is ticked each time the dialog opens, so restricted and private items (and their links) stay out unless you tick them.
 - **With the music of the theme:** Generates the matching soundtrack using Flow's synthesizer and saves it as a **separate WAV file** alongside the video (for example, `SEN Flow.mkv` and `SEN Flow.wav`). Haiku's media system cannot yet embed audio tracks directly into these video formats, so combine or play the two files together in your video editor or player.
+- **End credits:** Tick **Add credits** (under **Attribution / End Credits**) to close the movie with credits for what it shows. After the flight they appear over the darkened picture: who shared it (the name and licence of your last [export](#exporting), if you gave them), the pictures whose licence asks to be named, the public domain pictures, and the data sources, followed by **Made with SEN**. They are added to the **Length** you chose.
+  - **Duration:** **As long as the text needs** (the default), or a fixed time from 10 seconds to 2 minutes.
+  - **Rolling credits:** The credits scroll up. Untick it to show them as still pages, one after the other.
+  - The credits can only be as complete as what SEN has recorded. A picture marked *licence not recorded* is one to check before you publish the movie.
 - **Background rendering:** Recording runs in a hidden second instance of Flow so your live flight continues uninterrupted. The dialog tucks away and a progress bar (*"Rendering movie..."*) appears over the screen. Click the bar at any time to stop early and keep everything rendered so far. Once complete, the dialog reappears.
 - **Safe shutdown:** If you quit Flow while a video is rendering, a brief notice appears while Flow finishes writing the file cleanly to disk so it remains playable.
 
@@ -213,13 +217,15 @@ The `.sen` part of the filename identifies the file as a SEN export; switching t
 
 ### Exporting
 
-1. **Export from:** Choose either the **current context** or **selected contexts**. Choosing *selected contexts* displays a checklist (click to select one, **Shift+click** for a range, **Command+click** or click a checkbox to toggle individual contexts).
-2. **Access:** Tick the [access levels](#access-levels) to include. Only **Public** is ticked to begin with.
-3. **Into:** Pick a destination file with **Browse...**.
+1. **Source:** Choose either the **current context** or **selected contexts**. Choosing *selected contexts* enables the checklist (click to select one, **Shift+click** for a range, **Command+click** or click a checkbox to toggle individual contexts).
+2. **Scope:** Tick the [access levels](#access-levels) to include. Only **Public** is ticked to begin with.
+3. **Target:** Pick the destination **File** with **Browse...**, and the **Format**.
+4. **Attribution:** Under **Shared by**, give your name or that of your project or organisation (or leave it empty), and pick the **Licence** of your own work: what you wrote and how you put it together. Data and pictures from other sources keep their own terms.
 
-The export captures every item of the ticked access levels that is associated with the chosen contexts, wherever its file is kept, with the labels and topics of those items (the default context means everything). It takes their attributes—**including annotations** such as highlights, comments, and bookmarks—and all links between them. Links pointing to items outside the exported contexts are omitted (and noted in the summary when the export finishes).
+The export captures every item of the ticked access levels that is associated with the chosen contexts, wherever its file is kept, with the labels and topics of those items (the default context means everything). It takes their attributes—**including annotations** such as highlights, comments, and bookmarks—and all links between them. Links pointing to items outside the exported contexts are omitted (and noted in the summary when the export finishes). That an item belongs to a context is not counted among them: contexts are not exported, and importing associates the items with the context you import into.
 
-- **Include the content of the files** *(off by default to keep exports small)*: Without this checked, the export contains only SEN's metadata and connections. Check it to also bundle the actual files (PDFs, movies, images) inside a matching `.files` folder next to the export (for example, `demo.sen.nq` and `demo.sen.nq.files`—keep both together). Files are stored by their SHA-256 fingerprint so duplicates are only copied once.
+- **Include file contents** *(off by default to keep exports small)*: Without this checked, the export contains only SEN's metadata and connections. Check it to also bundle the actual files (PDFs, movies, images) inside a matching `.files` folder next to the export (for example, `demo.sen.nq` and `demo.sen.nq.files`—keep both together). Files are stored by their SHA-256 fingerprint so duplicates are only copied once.
+- **Attributions:** Every export comes with a list of credits beside it (for example, `demo.sen.nq.attribution.md`): who to name for pictures and under which licence, and where the data came from. Pass it on with the export. The summary tells you how many pictures have no recorded licence.
 - Every export also records which **ontologies** and **item types** it uses (including the package names needed to install them), along with the SEN version and export timestamp.
 
 ### Importing
