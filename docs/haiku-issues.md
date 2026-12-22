@@ -206,3 +206,20 @@ is not known. No repro, and not checked on RenkuOS.
 
 A freeze on hrev60677 (2026-12-22, during a `make -j4` build: mouse and ssh dead, QEMU at 300 to 370 % CPU) is **not** this: after the forced stop the syslog of that boot had neither a page fault nor an
 "already deleted" line, and `checkfs -c` found both volumes consistent. Its cause is not known.
+
+## 18. `rmattr` fails with "Invalid Argument" for every attribute
+
+Seen on hrev60677 (nightly of 2026-12-20). `rmattr abc file` answers `error removing attribute abc from file: Invalid Argument` and the attribute stays. `rmattr` opens the file read only
+and calls `fs_remove_attr()` on that descriptor, which is now refused:
+
+| call | result |
+|---|---|
+| `fs_remove_attr()`, file opened `O_RDONLY` | Invalid Argument |
+| `fs_remove_attr()`, file opened `O_RDWR` | ok |
+| `BNode::RemoveAttr()` | ok |
+
+**Workaround:** in C++ use `BNode::RemoveAttr()`, or open the file for writing. A shell script has no way to remove an attribute: overwrite it (`addattr`) with a value that its reader takes as
+none. Note that `rmattr` exits with 0 although it failed, so a script does not notice by itself.
+
+`sen-oni/scripts/oni.sh` overwrites since 2026-12-22: an empty checksum (`SEN:onto:sum`) matches no folder, and the file manager reads saved columns only as raw data, so `_trk/columns_le` and
+`_trk/columns` written as an empty string give the default columns (checked in Akita).
