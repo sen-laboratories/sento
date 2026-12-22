@@ -146,17 +146,33 @@ Press **V** to open the **Render movie** dialog and export a flight as video. Mo
 
 ![The Render movie dialog](images/beta12/flow-render-movie.png)
 
+**Basic settings**
+
 - **Theme:** Choose **Auto-Cycle** (which switches to a new theme each time the flight enters a new Context—just like pressing **A** in Flow, starting with the theme currently playing) or pick any one of the seven themes. By default, it matches whichever mode is currently active in Flow.
-- **Video options:** Choose the **Length** (10 seconds to 10 minutes, or **As long as the Contexts need**: the flight visits each chosen context once, shows everything in it once, and the movie ends by itself), **Size** (854 × 480, 1280 × 720, or 1920 × 1080—limited to sizes that fit your screen), **Speed** (24, 25, or 30 fps), **Format** (Matroska, AVI, or Ogg Theora), and output **File**.
+- **Length:** 10 seconds to 10 minutes, or **As long as the Contexts need**: the flight visits each chosen context once, shows everything in it once, and the movie ends by itself.
+- **Size** (854 × 480, 1280 × 720, or 1920 × 1080—limited to sizes that fit your screen), **Speed** (24, 25, or 30 fps), and **Format** (Matroska, AVI, or Ogg Theora).
+
+**Scope** (what the movie shows)
+
+- **Access:** Tick the [access levels](#access-levels) that the movie may show. Only **Public** is ticked each time the dialog opens, so restricted and private items (and their links) stay out unless you tick them.
 - **Contexts:** The movie shows the **current context**, or the **selected contexts** that you tick in the list. A context holds what is associated with it (and the labels and topics of those items), wherever the files are kept. The default context means everything.
 - **Time frame** *(review mode)*: Filter the flight to items modified within a chosen period (*Last week*, *Last month*, *Last quarter*, *Last 6 months*, or *Last year*, plus the items connected to them; *Everything* includes your whole graph). If nothing changed during that window, Flow lets you know and skips rendering.
-- **Access:** Tick the [access levels](#access-levels) that the movie may show. Only **Public** is ticked each time the dialog opens, so restricted and private items (and their links) stay out unless you tick them.
-- **With the music of the theme:** Generates the matching soundtrack using Flow's synthesizer and saves it as a **separate WAV file** alongside the video (for example, `SEN Flow.mkv` and `SEN Flow.wav`). Haiku's media system cannot yet embed audio tracks directly into these video formats, so combine or play the two files together in your video editor or player.
-- **End credits:** Tick **Add credits** (under **Attribution / End Credits**) to close the movie with credits for what it shows. After the flight they appear over the darkened picture: who shared it (the name and licence of your last [export](#exporting), if you gave them), the pictures whose licence asks to be named, the public domain pictures, and the data sources, followed by **Made with SEN**. They are added to the **Length** you chose.
-  - **Duration:** **As long as the text needs** (the default), or a fixed time from 10 seconds to 2 minutes.
-  - **Rolling credits:** The credits scroll up. Untick it to show them as still pages, one after the other.
-  - The credits can only be as complete as what SEN has recorded. A picture marked *licence not recorded* is one to check before you publish the movie.
-- **Background rendering:** Recording runs in a hidden second instance of Flow so your live flight continues uninterrupted. The dialog tucks away and a progress bar (*"Rendering movie..."*) appears over the screen. Click the bar at any time to stop early and keep everything rendered so far. Once complete, the dialog reappears.
+
+**Output**
+
+- **Export theme music:** Generates the matching soundtrack using Flow's synthesizer and saves it as a **WAV file** alongside the video (for example, `SEN Flow.mkv` and `SEN Flow.wav`). Haiku's media system cannot yet embed audio tracks directly into these video formats, so combine or play the two files together in your video editor or player.
+- **File:** Where the movie is written. **Choose...** opens a file panel.
+
+**Attribution / End Credits**
+
+- **Add credits** closes the movie with credits for what it shows. After the flight they appear over the darkened picture: who shared it (the name and licence of your last [export](#exporting), if you gave them), the pictures whose licence asks to be named, the public domain pictures, and the data sources, followed by **Made with SEN**. They are added to the **Length** you chose.
+- **Duration:** **As long as the text needs** (the default), or a fixed time from 10 seconds to 2 minutes.
+- **Rolling credits:** The credits scroll up. Untick it to show them as still pages, one after the other.
+- The credits can only be as complete as what SEN has recorded. A picture marked *licence not recorded* is one to check before you publish the movie.
+
+**While the movie renders**
+
+- **Background rendering:** Recording runs in a hidden second instance of Flow so your live flight continues uninterrupted. The dialog closes and a progress bar (*"Rendering movie..."*) appears over the screen. Click the bar at any time to stop early and keep everything rendered so far. When the movie is done, Flow tells you over the flight.
 - **Safe shutdown:** If you quit Flow while a video is rendering, a brief notice appears while Flow finishes writing the file cleanly to disk so it remains playable.
 
 Your movie settings are saved automatically for next time.
