@@ -26,6 +26,7 @@
 #include <Path.h>
 #include <String.h>
 
+#include "SenContexts.h"
 #include "SenMessages.h"
 #include "SenMimeTypes.h"
 
@@ -36,7 +37,7 @@ namespace library {
  * The folder for entities of a type in the Library of a context.
  * @param type the entity MIME type, NULL for the Library itself
  * @param folder gets the folder
- * @param context the name of a context, NULL: the current one
+ * @param context the name of a context, NULL: the current one (or what sen::contexts::Targets() says)
  * @param create make the folders that are missing
  * @return B_OK, B_NAME_NOT_FOUND if the server is not running, B_ENTRY_NOT_FOUND for a context that does not exist, B_BAD_VALUE for a type that is not an entity type, or the error of the server
  */
@@ -46,6 +47,10 @@ FolderFor(const char* type, entry_ref* folder, const char* context = NULL, bool 
 	BMessenger server(sen::kServerSignature);
 	if (!server.IsValid())
 		return B_NAME_NOT_FOUND;
+
+	// (a plugin that works for particular contexts makes its files there)
+	if (context == NULL)
+		context = sen::contexts::TargetLibrary();
 
 	BMessage request(sen::cmd::kContextLibrary);
 	if (type != NULL)

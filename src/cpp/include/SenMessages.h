@@ -110,7 +110,7 @@ inline constexpr uint32_t kRelationsRemoveAll           = 'SRra';
  *  key::kSourceRef (the file, optional: it is the one that is deleted). Nothing is removed when another file has the ID (a copy that is kept). Needs no answer; kCount of the reply is
  *  the number of references removed. */
 inline constexpr uint32_t kRelationsRemoveReferences    = 'SRrr';
-/** Remove the relations that the sender made of a file (the sets whose provenance is the signature of the program that sends this, or `prov:wasAttributedTo` of the request), at the file and,
+/** Remove the relations that the sender made of a file (the sets whose provenance is the signature of the program that sends this, or `pav:importedBy` of the request), at the file and,
  *  as the opposite direction, at the others, also those that point to the file; read-only sets and those of other programs stay. For a program that makes relations again from what it
  *  knows now (an enricher) and has to take away what it made before, for an entity that the server does not clear itself because it is not the file that was enriched (the Reference of
  *  a paper). Request: key::kSourceRef (the file), "types" (strings, relation types: only those; default all). The reply has key::kCount, the number of relations removed. */
@@ -208,6 +208,13 @@ inline constexpr uint32_t kUiOpenType = 'SUot';
 inline constexpr uint32_t kUiUpdateOntologies = 'SUou';
 /** ask which application opens the entity types that a plugin is the preferred application of (the server asks by itself after the ontologies were installed) */
 inline constexpr uint32_t kUiShowTypeApps = 'SUta';
+/** show SENricherr, the window for missing metadata: the files of contexts that no plugin has described (no semantic type, or no technical provenance, SenProvenance.h), and enrich them.
+ *  Without a messenger (the Deskbar menu) it works on the current context only.
+ *  A program that wants to know before it shows the graph names the contexts (kContext, one for each; none: all) and the access levels that it shows (kAccessLevels), and puts its
+ *  messenger in sensei::key::kReplyTo: the server answers with kReplyStatus (kStatus 200), and later sends kUiMetadataChecked. Nothing is shown when no file is missing anything. */
+inline constexpr uint32_t kUiShowMetadata = 'SUmd';
+/** to the program that asked with kUiShowMetadata: whether it shall go on (kProceed) */
+inline constexpr uint32_t kUiMetadataChecked = 'SUmc';
 
 }	// namespace cmd
 
@@ -260,6 +267,22 @@ inline constexpr char kIndicesRepaired[]  = "SEN:indicesRepaired";
 inline constexpr char kAttributesRewritten[] = "SEN:attributesRewritten";
 /** (int32) the references to files that do not exist any more that Check & Repair removed: in the answer to kRepairIndices */
 inline constexpr char kDanglingRemoved[]  = "SEN:danglingRemoved";
+/**
+ * kEnrichRefs gives a plugin all the files of the request that are for it, as one list: it enriches them one after the other. With a messenger in the field
+ * sensei::key::kReplyTo, the plugin sends it a message for every file (sensei::cmd::kResult: `refs` the file, sensei::key::kResult, kDetail), and the server one with
+ * kEnrichDone and the `refs` of the list when the plugin has ended; the answer of the server has the `refs` of the files that a plugin was found for.
+ */
+// (kEnrichRefs may name contexts, kContext for each: what a plugin makes of the files goes into them instead of the current one; see sen::contexts::Targets())
+/** bool, with kEnrichRefs: ask and tell nothing on the screen (no dialog, no notification: the best match is taken) */
+inline constexpr char kQuiet[]            = "SEN:quiet";
+/** bool, with kClassificationApplySticky: only the contexts that the request names (kContext), nothing that is locked: for a file that was there before */
+inline constexpr char kContextsOnly[]     = "SEN:contextsOnly";
+/** bool: the message says that a plugin has ended with the files in `refs` */
+inline constexpr char kEnrichDone[]       = "SEN:enrichDone";
+/** bool, with kUiMetadataChecked: the program that asked shall go on */
+inline constexpr char kProceed[]          = "SEN:proceed";
+/** int32, with kUiShowMetadata: the access levels (sen::access::Levels) of what is looked at; missing: all */
+inline constexpr char kAccessLevels[]     = "SEN:accessLevels";
 /** bool: also return the properties of relations */
 inline constexpr char kWithProperties[] = "SEN:withProperties";
 /** bool: also return the configuration of relations */

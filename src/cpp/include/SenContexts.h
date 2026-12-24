@@ -31,6 +31,34 @@ namespace sen {
 namespace contexts {
 
 /**
+ * The contexts that what this program makes goes into, when it was told (a plugin that was asked to enrich files of particular contexts: kContext in the request, one for each).
+ * Empty: the current one, as usual. The names, the first one first (the current context if it is among them). One list for the process: a plugin does one request at a time.
+ */
+inline std::vector<std::string>&
+Targets()
+{
+	static std::vector<std::string> targets;
+	return targets;
+}
+
+/** The Library that a new file goes into: that of the one context; with several, that of the default context, which belongs to none of them. NULL: that of the current context. */
+inline const char*
+TargetLibrary()
+{
+	if (Targets().empty())
+		return NULL;
+	return Targets().size() == 1 ? Targets().front().c_str() : sen::config::kContextDefault;
+}
+
+/** Hands the contexts on with a message (a plugin that asks for the enrichment of what it made). */
+inline void
+AddTargets(BMessage& message)
+{
+	for (const std::string& context : Targets())
+		message.AddString(sen::key::kContext, context.c_str());
+}
+
+/**
  * The names of the contexts, the default one first, the others in alphabetical order, and the name of the current one (the default one if none was chosen, or if the one that was
  * chosen is gone).
  * @return B_OK; B_ERROR if the settings folder cannot be found (the default context alone is still returned)

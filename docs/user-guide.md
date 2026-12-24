@@ -24,8 +24,9 @@ When the SEN server starts, it places its knot icon in the Deskbar.
 
   - **Context**: Lists your configured contexts (stored in `~/config/settings/sen/contexts`), with the active one checked. Choose a context to switch to it, or click **Context** itself to open the contexts folder. To create a new context, use **New related... › Context** in the file manager. Each context has its own [Library](#the-library).
   - **Journal**: Opens today's [Journal](#journal) entry in your current context (creating it from the active template if needed), with a submenu listing all of your enabled templates.
-  - **Classifications** (**Labels**, **Topics**, **Projects**, and so on): Each classification type gets its own submenu. Click a submenu heading to browse all classifications of that kind, or pick a specific entry to open a window of every matching file (for example, *"Files with Label 'Homework'"*—the same view you get from **Open related...** on that classification).
+  - **Classifications** (**Labels**, **Topics**, **Projects**, and so on): Each classification type gets its own submenu, which lists those of the **current context** first and then, after a line, those of all other contexts. Where there are more than 30 in either part, **More...** opens the folder with the rest (if the rest is kept in several contexts, there is one such item for each). Click a submenu heading to open the folder of that kind in the current context, or pick a specific entry to open a window of every matching file (for example, *"Files with Label 'Homework'"*—the same view you get from **Open related...** on that classification).
   - **Info**: Displays an overview tree of everything SEN manages across your drives, including installed item types, relation types, and file counts.
+  - **SENricherr**: Says how many files of the current context have no metadata yet, and enriches them in one go (see [Files without metadata](#files-without-metadata)).
   - **Check & Repair**: Scans for problems such as damaged search indexes, broken links to deleted files, items whose type is no longer installed, drives missing an index, or files accidentally sharing the same internal SEN ID.
     - A damaged index (which can happen after a crash or sudden power loss) can silently hide links between files. Clicking **Repair** rebuilds the index in seconds, refreshes SEN metadata, and cleans up links to files deleted outside SEN.
     - When SEN is running, copying a file automatically gives the copy a fresh identity—it starts without the original's links, while the original keeps them. If a file was copied while SEN was *not* running, both files end up sharing the same ID. **Check & Repair** lists these duplicates so you can clear the SEN attributes from the copy (SEN cannot guess which file is the original).
@@ -170,6 +171,10 @@ Press **V** to open the **Render movie** dialog and export a flight as video. Mo
 - **Duration:** **As long as the text needs** (the default), or a fixed time from 10 seconds to 2 minutes.
 - **Rolling credits:** The credits scroll up. Untick it to show them as still pages, one after the other.
 - The credits can only be as complete as what SEN has recorded. A picture marked *licence not recorded* is one to check before you publish the movie.
+
+**Before the movie renders**
+
+If files that the movie would show don't contain metadata, **SENricherr** says so first. It covers all the contexts that you chose for the movie, and warns that it could take some time if more than 100 files are affected. **Enrich now** looks them up (see [Files without metadata](#files-without-metadata)) and then offers **Continue**; **Ignore** renders the movie as it is; **Cancel** does not render it.
 
 **While the movie renders**
 
@@ -359,6 +364,18 @@ Right-click a file in Akita and choose **Enrich** to look up rich metadata and c
 
 Re-running **Enrich** manually cleanly refreshes the links that plugin previously created: SEN removes the plugin's earlier relations (tracked via their **Provenance**) from both sides and recreates them from the latest lookup. Outdated or renamed links don't pile up alongside new ones, and nothing gets duplicated. Any relations you added yourself—or that another app created—are never touched. If the lookup finds nothing or the online service is unreachable, your previous links are safely restored. *(This refresh applies when you trigger enrichment yourself, not during automatic background lookups. For papers, Paperboy similarly refreshes the linked Reference's authors, institutions, and topics while keeping links to other versions of the work.)*
 
+### Files without metadata
+
+A file that no plugin has described yet shows up in the [graph](#the-graph) with little more than its name. Choose **SENricherr** from the SEN menu in the Deskbar to find such files in the current context: its window says how many files don't contain metadata. **Enrich now** looks them all up, one kind of file after the other, and shows the progress; **Stop** ends it after what the plugin is working on. At the end it says how many files were enriched and how many could not be.
+
+From the Deskbar this covers the current context only, as **Enrich** does elsewhere. To enrich another context, make it current first.
+
+What is found (authors, places, topics) goes into the context of the file that it was found for: from the Deskbar the current context, before a movie the chosen contexts that the file is in. A new item that belongs to several contexts is kept in your main Library (`~/Library`) and is part of all of them.
+
+This runs on its own: no questions are asked (the best match is taken), no notifications appear, and nothing that a file already says is overwritten. Looking files up means that the plugins may send titles, names, or places to online services, just like **Enrich** does.
+
+A file counts as described when a plugin has saved metadata for it (SEN notes this in the attribute `pav:importedBy`). Files that you imported or filled in yourself are listed once, until a plugin has looked at them.
+
 ### Progress, Choices, and Results
 
 While a plugin is working, a notification shows its progress (*Enriching movie*, *Enriching book*, *Enriching paper*), then updates with a summary of what was found (or why nothing matched).
@@ -374,7 +391,7 @@ While a plugin is working, a notification shows its progress (*Enriching movie*,
 ![Contributions of a movie: role, character, place in the credits, provenance](images/beta5/akari-contributions.png)
 
 - If someone held multiple roles on a movie (for instance, both director and producer), they appear once per role, labeled clearly: *Ang Lee (Director)*, *Ang Lee (Producer)*.
-- Every relation has a **Provenance** column showing which plugin or tool created it.
+- Every relation has a **Provenance** column showing which plugin or tool created it. Where a relation was taken from a source on the web (OpenStreetMap, Wikidata), the column **Origin** names it.
 - If a linked file is later deleted outside SEN, its entry remains visible with Haiku's broken-link icon and appears disabled in **Open related...** menus (showing *Missing file* or its last known name).
 
 ## Retracted, Corrected, and Replaced Papers
@@ -652,6 +669,10 @@ Deleting linked files behaves safely and predictably—just like deleting ordina
 - **Permanent deletion warns you first:** If you bypass the Trash (**Shift+Delete**, or deleting from a drive without a Trash) on a file that still has links or references (such as *"This Context is referenced by 12 files."*), Akita confirms before deleting because the links cannot be undone. Click **Show in Tracker** in that alert to inspect the file's relations first.
 - Ontology relations are read-only and remain intact. If a file is deleted outside SEN (such as from Terminal, or while SEN isn't running), stale references remain until you run **Check & Repair**.
 - **The Default context cannot be deleted:** Because it represents your entire collection, Akita prevents deleting, trashing, renaming, or moving the Default context (or the parent contexts folder). If the folder is removed externally, the SEN server recreates it automatically.
+
+## Associating Files With Labels and Topics
+
+Right-click a file in Akita, choose **Associate with...** and then the kind (**Label**, **Topic**, **Collection**, and so on). The list starts with the entries of the **current context**, followed after a line by those of all other contexts. Where two of them have the same name, the one from another context says which it comes from. Where either part has more than 30 entries, the rest is in **More...**, a submenu at its end. **New...** at the top creates the entry in the current context.
 
 ## Sticky Classifications
 
