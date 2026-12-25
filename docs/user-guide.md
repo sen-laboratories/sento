@@ -109,7 +109,7 @@ A theme pairs a color palette, flight pace, and musical arrangement. Press keys 
 | **4** | **Asian (Zen)** | Pentatonic scale with Taiko drums, shakuhachi flute, koto, and dulcimer, all moving in step with the Taiko pulse. |
 | **5** | **Deep Space** | Lush synthesizer pads, deep sub-bass, cavernous reverb, and gently cross-fading notes. |
 | **6** | **Warm Groove** | Around 108 BPM: patterned bass, muted guitar chops, Rhodes electric piano, vibraphone, and soft piano. The most upbeat theme. |
-| **7** | **Epic** | Progressive rock in the Dorian mode: fretless bass beneath a breathing pad, sustained Hammond organ, sweeping strings, and jazz guitar for individual items, swelling and receding in roughly one-minute waves. |
+| **7** | **Epic** | Progressive rock in the Dorian mode: fretless bass beneath a breathing pad, a reverberant electric grand piano, sweeping strings, and jazz guitar for individual items, swelling and receding in roughly one-minute waves. |
 
 ![The same graph in the Classical theme](images/beta12/flow-classical.png)
 
