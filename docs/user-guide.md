@@ -23,6 +23,7 @@ When the SEN server starts, it places its knot icon in the Deskbar.
 - **Right-click** the icon to open the SEN menu:
 
   - **Context**: Lists your configured contexts (stored in `~/config/settings/sen/contexts`), with the active one checked. Choose a context to switch to it, or click **Context** itself to open the contexts folder. To create a new context, use **New related... › Context** in the file manager. Each context has its own [Library](#the-library).
+  - **Library**: Browses the [Library](#the-library) of your current context, folder by folder. Folders with nothing in them are greyed out. **Browse root...** opens the Library folder itself.
   - **Journal**: Opens today's [Journal](#journal) entry in your current context (creating it from the active template if needed), with a submenu listing all of your enabled templates.
   - **Classifications** (**Labels**, **Topics**, **Projects**, and so on): Each classification type gets its own submenu, which lists those of the **current context** first and then, after a line, those of all other contexts. Where there are more than 30 in either part, **More...** opens the folder with the rest (if the rest is kept in several contexts, there is one such item for each). Click a submenu heading to open the folder of that kind in the current context, or pick a specific entry to open a window of every matching file (for example, *"Files with Label 'Homework'"*—the same view you get from **Open related...** on that classification).
   - **Info**: Displays an overview tree of everything SEN manages across your drives, including installed item types, relation types, and file counts.
@@ -178,8 +179,8 @@ If files that the movie would show don't contain metadata, **SENricherr** says s
 
 **While the movie renders**
 
-- **Background rendering:** Recording runs in a hidden second instance of Flow so your live flight continues uninterrupted. The dialog closes and a progress bar (*"Rendering movie..."*) appears over the screen. Click the bar at any time to stop early and keep everything rendered so far. When the movie is done, Flow tells you over the flight.
-- **Closing Flow:** The movie does not depend on the Flow window. You can close Flow and the rendering goes on in the background. When you open Flow again, the progress bar is back, and you can stop the movie there as before. If Flow is closed when the movie is done, a system notification tells you; click it to open the movie.
+- **Background rendering:** Recording runs in a hidden second instance of Flow so your live flight continues uninterrupted. The dialog closes and a progress bar (*"Rendering movie..."*) appears over the screen. Click the bar at any time to stop early and keep everything rendered so far. When the movie is done, Flow tells you over the flight. (With the flight closed, the dialog stays and shows the progress and the result.)
+- **Closing Flow:** The movie does not depend on the Flow window. If you close it while the **Render movie** dialog is open, only the flight ends: the dialog stays, so you can still render from there, and choosing **Flow...** again brings the flight back. You can also close Flow and the rendering goes on in the background. When you open Flow again, the progress bar is back, and you can stop the movie there as before. If Flow is closed when the movie is done, a system notification tells you; click it to open the movie.
 
 Your movie settings are saved automatically for next time.
 
@@ -366,7 +367,7 @@ Re-running **Enrich** manually cleanly refreshes the links that plugin previousl
 
 ### Files without metadata
 
-A file that no plugin has described yet shows up in the [graph](#the-graph) with little more than its name. Choose **SENricherr** from the SEN menu in the Deskbar to find such files in the current context: its window says how many files don't contain metadata. **Enrich now** looks them all up, one kind of file after the other, and shows the progress; **Stop** ends it after what the plugin is working on. At the end it says how many files were enriched and how many could not be.
+A file that no plugin has described yet shows up in the [graph](#the-graph) with little more than its name. Choose **SENricherr** from the SEN menu in the Deskbar to find such files in the current context: its window says how many files don't contain metadata. **Enrich now** looks them all up, one kind of file after the other, and shows the progress with the icon of the plugin at work; **Stop** ends it after what the plugin is working on. A line below the progress bar counts the files that were enriched, those that were skipped (no plugin for them) and those that could not be enriched (nothing was found).
 
 From the Deskbar this covers the current context only, as **Enrich** does elsewhere. To enrich another context, make it current first.
 

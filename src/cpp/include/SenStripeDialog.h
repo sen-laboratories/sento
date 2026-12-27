@@ -252,6 +252,18 @@ StripePictureTop(float viewHeight, float pictureHeight)
 
 
 /**
+ * The other rule, for a dialog of a message and a row of buttons (an alert that shows how far something is): the picture is centred on the space above that footer, between the margins, and so is the
+ * message beside it. @p footer is the height of the buttons with the spacing above them.
+ */
+inline float
+StripePictureTopAbove(float viewHeight, float pictureHeight, float footer)
+{
+	const float margin = DialogMargin();
+	return floorf(margin + std::max(0.0f, (viewHeight - 2 * margin - footer - pictureHeight) / 2));
+}
+
+
+/**
  * The picture at its full size, in a window of its own that lies over the picture on the stripe: the same frame as the small one has. A click on it, Escape, or
  * the window losing the focus (a click anywhere else) closes it.
  */
@@ -457,6 +469,14 @@ public:
 		Invalidate();
 	}
 
+	/** the picture is centred on the space above a footer of this height (see StripePictureTopAbove()), not at a third of the height */
+	void
+	CenterAbove(float footer)
+	{
+		fFooter = footer;
+		Invalidate();
+	}
+
 	virtual ~StripeView()
 	{
 		delete fPicture;
@@ -473,8 +493,8 @@ public:
 		FillRect(stripe);
 		if (fPicture == NULL)
 			return;
-		// the centre of the picture at a third of the height, but on the stripe
-		BPoint at(spacing * 3, StripePictureTop(Bounds().Height(), fPicture->Bounds().Height() + 1));
+		// the centre of the picture at a third of the height (or see CenterAbove()), but on the stripe
+		BPoint at(spacing * 3, _PictureTop());
 		const BRect picture(at.x, at.y, at.x + fPicture->Bounds().Width(), at.y + fPicture->Bounds().Height());
 
 		// a little depth, as a card has that lies on the panel: a soft shadow to the right and below it, and a thin frame (white inside, black outside) around it
@@ -598,14 +618,22 @@ private:
 		if (fPicture == NULL)
 			return BRect();
 		const float spacing = be_control_look->DefaultLabelSpacing();
-		BPoint at(spacing * 3, StripePictureTop(Bounds().Height(), fPicture->Bounds().Height() + 1));
+		BPoint at(spacing * 3, _PictureTop());
 		return BRect(at.x, at.y, at.x + fPicture->Bounds().Width(), at.y + fPicture->Bounds().Height());
+	}
+
+	float
+	_PictureTop() const
+	{
+		const float height = fPicture->Bounds().Height() + 1;
+		return fFooter < 0 ? StripePictureTop(Bounds().Height(), height) : StripePictureTopAbove(Bounds().Height(), height, fFooter);
 	}
 
 	BBitmap*	fPicture;
 	BBitmap*	fFull;
 	BMessenger	fEnlarged;
 	BString		fCaption;
+	float		fFooter = -1;	///< see CenterAbove(), less than 0: the third of the height
 };
 
 
@@ -635,6 +663,9 @@ public:
 
 	/** The vertical layout on the right of the stripe: add the views of the dialog to it. */
 	BGroupLayout* ContentLayout() { return fContent; }
+
+	/** the stripe, to change its picture or where it stands */
+	StripeView* Stripe() { return static_cast<StripeView*>(FindView("stripe")); }
 
 	void
 	ShowCentered()
