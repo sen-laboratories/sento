@@ -5,6 +5,7 @@
 
 /** Tests of SenGraph.h: the graph of the objects of SEN, its layout and its SVG. Plain C++, no Haiku API. */
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 
@@ -452,6 +453,248 @@ TEST(PrivateThingsCanBeLeftOut)
 	// a part of the graph keeps the level
 	Graph part = graph.Subgraph({graph.IndexOf("S")}, {});
 	CHECK_EQ(part.Nodes()[0].access, 2);
+}
+
+/** three papers that cite each other and a fourth, and two authors */
+static Graph Papers()
+{
+	Graph graph;
+	graph.AddNode("transformer", "Attention Is All You Need", "paper");
+	graph.AddNode("bert", "BERT", "paper");
+	graph.AddNode("gpt3", "GPT-3", "paper");
+	graph.AddNode("elmo", "ELMo", "paper");
+	graph.AddNode("vaswani", "Vaswani", "person");
+	graph.AddNode("devlin", "Devlin", "person");
+	graph.AddEdge("bert", "transformer", "cites", "citation");
+	graph.AddEdge("gpt3", "transformer", "cites", "citation");
+	graph.AddEdge("gpt3", "bert", "cites", "citation");
+	graph.AddEdge("transformer", "vaswani", "written by", "authorship");
+	graph.AddEdge("bert", "devlin", "written by", "authorship");
+	return graph;
+}
+
+TEST(TheCircleHasAnArcForEachTypeTheLargestFirst)
+{
+	Graph graph = Papers();
+	graph.Layout(LayoutKind::kCircular);
+	const CircularGeometry& circle = graph.Circular();
+	CHECK(circle.active);
+	CHECK_EQ(circle.arcs.size(), 2u);
+	CHECK_STR(circle.arcs[0].group, "paper");	// four papers, two persons
+	CHECK_EQ(circle.arcs[0].count, 4);
+	CHECK_STR(circle.arcs[1].group, "person");
+	CHECK(circle.radius >= 160);
+	CHECK(circle.arcs[0].endAngle < circle.arcs[1].startAngle);	// (a gap between them)
+	for (const Node& node : graph.Nodes()) {
+		CHECK(std::fabs(std::hypot(node.x - circle.centerX, node.y - circle.centerY) - circle.radius) < 0.1f);
+		const CircularArc& arc = circle.arcs[node.arc];
+		CHECK_STR(arc.group, node.group);
+		CHECK(node.angle > arc.startAngle && node.angle < arc.endAngle);
+	}
+	CHECK_EQ(graph.Nodes()[graph.IndexOf("bert")].degree, 3);
+
+	// the same graph gets the same circle
+	Graph again = Papers();
+	again.Layout(LayoutKind::kCircular);
+	for (size_t i = 0; i < graph.Nodes().size(); i++)
+		CHECK(graph.Nodes()[i].angle == again.Nodes()[i].angle);
+
+	// a layout by forces has no circle
+	graph.Layout(LayoutKind::kNeural);
+	CHECK(!graph.Circular().active);
+	CHECK_EQ(graph.Nodes()[0].arc, -1);
+}
+
+TEST(OneTypeIsPartedByWhatIsConnected)
+{
+	Graph graph;
+	for (const char* id : {"a", "b", "c", "d", "e"})
+		graph.AddNode(id, id, "paper");
+	graph.AddEdge("a", "b", "cites", "c");
+	graph.AddEdge("c", "d", "cites", "c");
+	graph.AddEdge("d", "e", "cites", "c");
+	graph.Layout(LayoutKind::kCircular);
+	CHECK_EQ(graph.Circular().arcs.size(), 2u);
+	CHECK_EQ(graph.Circular().arcs[0].count, 3);	// c, d, e
+	CHECK_EQ(graph.Nodes()[graph.IndexOf("a")].arc, 1);
+	CHECK(graph.LegendGroups().empty());	// one type: nothing to tell apart
+}
+
+TEST(LooseNodesShareOneArc)
+{
+	Graph graph;
+	for (int i = 0; i < 40; i++)
+		graph.AddNode("n" + std::to_string(i), "n" + std::to_string(i), "g");
+	graph.AddEdge("n0", "n1", "x", "t");
+	graph.Layout(LayoutKind::kCircular);
+	CHECK_EQ(graph.Circular().arcs.size(), 2u);	// the pair, and the rest
+	CHECK_EQ(graph.Circular().arcs[1].count, 38);
+}
+
+TEST(FewNodesOnTheCircle)
+{
+	Graph none;
+	none.Layout(LayoutKind::kCircular);
+	CHECK(!none.Circular().active);
+
+	Graph one;
+	one.AddNode("a", "a", "g");
+	one.Layout(LayoutKind::kCircular);
+	CHECK(!one.Circular().active);
+	CHECK(one.Nodes()[0].x == 0 && one.Nodes()[0].y == 0);
+
+	Graph two;
+	two.AddNode("a", "a", "g");
+	two.AddNode("b", "b", "h");
+	two.AddEdge("a", "b", "x", "t");
+	two.Layout(LayoutKind::kCircular);
+	CHECK(two.Circular().active);
+	CHECK(std::fabs(two.Circular().radius - 160) < 0.1f);
+	CHECK(std::fabs(Distance(two, 0, 1) - 320) < 0.1f);	// opposite
+}
+
+TEST(TheOrderOnAnArcFollowsWhereTheNeighboursAre)
+{
+	// some persons and the paper of each, named so that the first order of the arcs is the same or the opposite: the curves do not have to cross
+	for (int pairs : {2, 4, 9}) {
+		for (bool opposite : {false, true}) {
+			Graph graph;
+			for (int i = 0; i < pairs; i++) {
+				graph.AddNode("p" + std::to_string(i), "paper " + std::to_string(i), "paper");
+				graph.AddNode("a" + std::to_string(i), "author " + std::to_string(opposite ? pairs - 1 - i : i), "person");
+				graph.AddEdge("p" + std::to_string(i), "a" + std::to_string(i), "by", "t");
+			}
+			graph.Layout(LayoutKind::kCircular);
+			// two chords (a, b) and (c, d) cross if just one of c and d lies on the arc from a to b
+			auto crosses = [&](const Edge& first, const Edge& second) {
+				float a = graph.Nodes()[first.from].angle, b = graph.Nodes()[first.to].angle;
+				if (a > b)
+					std::swap(a, b);
+				auto inside = [&](int node) { return graph.Nodes()[node].angle > a && graph.Nodes()[node].angle < b; };
+				return inside(second.from) != inside(second.to);
+			};
+			int crossings = 0;
+			for (size_t i = 0; i < graph.Edges().size(); i++) {
+				for (size_t j = i + 1; j < graph.Edges().size(); j++)
+					crossings += crosses(graph.Edges()[i], graph.Edges()[j]) ? 1 : 0;
+			}
+			CHECK_EQ(crossings, 0);
+		}
+	}
+}
+
+TEST(CurvesStartAndEndAtTheRimAndBendInward)
+{
+	Graph graph = Papers();
+	graph.Layout(LayoutKind::kCircular);
+	const CircularGeometry& circle = graph.Circular();
+	for (size_t i = 0; i < graph.Edges().size(); i++) {
+		const Edge& edge = graph.Edges()[i];
+		const Curve curve = graph.EdgeCurve(static_cast<int>(i), 2, 10, 20, 8, 9);
+		const Node& from = graph.Nodes()[edge.from];
+		const Node& to = graph.Nodes()[edge.to];
+		CHECK(std::fabs(std::hypot(curve.p[0].x - (from.x * 2 + 10), curve.p[0].y - (from.y * 2 + 20)) - 8) < 0.05f);
+		CHECK(std::fabs(std::hypot(curve.p[3].x - (to.x * 2 + 10), curve.p[3].y - (to.y * 2 + 20)) - 9) < 0.05f);
+		const Point middle = BezierPoint(curve, 0.5f);
+		CHECK(std::hypot(middle.x - (circle.centerX * 2 + 10), middle.y - (circle.centerY * 2 + 20)) < circle.radius * 2 * 0.95f);
+		float t = -1;
+		CHECK(DistanceToBezier(middle.x, middle.y, curve, &t) < 0.5f);
+		CHECK(std::fabs(t - 0.5f) < 0.02f);
+		CHECK(DistanceToBezier(middle.x + 500, middle.y, curve) > 100);
+	}
+}
+
+TEST(TheNamesPointOutwardAndAreNeverUpsideDown)
+{
+	Graph graph = Papers();
+	graph.Layout(LayoutKind::kCircular);
+	const CircularGeometry& circle = graph.Circular();
+	for (size_t i = 0; i < graph.Nodes().size(); i++) {
+		const RadialLabel label = graph.RadialLabelAt(static_cast<int>(i), 1, 0, 0, 10);
+		CHECK(label.degrees >= -90.01f && label.degrees <= 90.01f);
+		CHECK_EQ(label.endsThere, graph.Nodes()[i].x < circle.centerX - 0.1f);
+		CHECK(std::hypot(label.x - circle.centerX, label.y - circle.centerY) > circle.radius + 10);
+	}
+}
+
+TEST(NamesThatWouldLieOnEachOtherAreLeftOutByPriority)
+{
+	Graph graph;
+	for (int i = 0; i < 60; i++)
+		graph.AddNode("n" + std::to_string(100 + i), "n" + std::to_string(100 + i), "g");
+	graph.Layout(LayoutKind::kCircular);
+	std::vector<int> priority(60, 6);
+	priority[31] = 0;
+	priority[5] = -1;
+	const float radius = graph.Circular().radius;
+	// much room: all that are wanted
+	std::vector<bool> all = graph.RadialLabels(priority, radius * 10, 12);
+	CHECK_EQ(std::count(all.begin(), all.end(), true), 59);
+	// little room: fewer, the one that counts among them
+	std::vector<bool> few = graph.RadialLabels(priority, radius / 4, 12);
+	CHECK(few[31]);
+	CHECK(!few[5]);
+	const long count = std::count(few.begin(), few.end(), true);
+	CHECK(count > 20 && count <= 30);	// about every second one
+}
+
+TEST(ThePartOfASelectionIsItsNodesTheirNeighboursAndTheEdgesAmongThem)
+{
+	Graph graph = Star();
+	Graph part = graph.InducedNeighborhood({"b", "unknown"});
+	CHECK_EQ(part.Nodes().size(), 3u);	// b, a, c
+	CHECK_EQ(part.Edges().size(), 3u);	// a-b, b-c and a-c (between two neighbours)
+	CHECK(part.IndexOf("d") < 0);
+	Graph seeds = graph.InducedNeighborhood({"b", "c", "e"}, false);
+	CHECK_EQ(seeds.Nodes().size(), 3u);
+	CHECK_EQ(seeds.Edges().size(), 1u);	// b-c
+	CHECK(graph.InducedNeighborhood({}).Nodes().empty());
+}
+
+TEST(TheSvgOfTheCircleHasCurvesArcsTurnedNamesAndALegend)
+{
+	Graph graph = Papers();
+	graph.Layout(LayoutKind::kCircular);
+	std::map<std::string, std::string> names = {{"paper", "Scientific paper"}, {"person", "Person & co"}};
+	SvgOptions options;
+	options.groupNames = &names;
+	const std::string svg = graph.ToSvg(options);
+	CHECK(svg.find("<path d=\"M ") != std::string::npos);
+	CHECK(svg.find(" C ") != std::string::npos);
+	CHECK(svg.find("<line ") == std::string::npos);
+	CHECK(svg.find(" A ") != std::string::npos);	// the arcs
+	CHECK(svg.find("rotate(") != std::string::npos);
+	CHECK(svg.find("text-anchor=\"end\"") != std::string::npos);
+	CHECK(svg.find("marker-end=\"url(#arrow)\"") != std::string::npos);
+	CHECK(svg.find(">Scientific paper</text>") != std::string::npos);
+	CHECK(svg.find(">Person &amp; co</text>") != std::string::npos);
+	CHECK(svg.find("nan") == std::string::npos);
+
+	// the selection alone stays on the circle
+	Graph part = graph.Neighborhood(graph.IndexOf("bert"));
+	CHECK(part.Circular().active);
+	const Node& whole = graph.Nodes()[graph.IndexOf("bert")];
+	CHECK(part.Nodes()[part.IndexOf("bert")].x == whole.x);
+	CHECK(part.ToSvg().find(" C ") != std::string::npos);
+}
+
+TEST(ARelationThatSaysSomethingElseEachWayHasAnArrowOnTheCircle)
+{
+	Graph graph;
+	graph.AddNode("a", "a", "g");
+	graph.AddNode("b", "b", "g");
+	graph.AddEdge("a", "b", "cites", "citation");
+	graph.AddEdge("b", "a", "cited by", "citation");
+	graph.Layout(LayoutKind::kCircular);
+	CHECK(graph.ToSvg().find("marker-end") == std::string::npos);	// both ways: no arrow by itself
+	graph.MarkDirected("b", "a");	// (not the way the edge goes)
+	CHECK(!graph.Edges()[0].directed);
+	graph.MarkDirected("a", "b");
+	graph.MarkDirected("a", "z");
+	CHECK(graph.Edges()[0].directed);
+	CHECK(graph.ToSvg().find("marker-end") != std::string::npos);
+	graph.Layout(LayoutKind::kNeural);
+	CHECK(graph.ToSvg().find("marker-end") == std::string::npos);	// the other layout is as it was
 }
 
 TEST_MAIN()

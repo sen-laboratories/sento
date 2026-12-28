@@ -50,12 +50,29 @@ The Graph visualizes your SEN collection as an interactive network: each **dot (
 
 - Hold the **SEN key (Command)** and click the SEN icon in the Deskbar, or choose **Graph...** from its right-click menu.
 - In Akita, hold the **SEN key** and **double-click a file** to open the Graph centered on and highlighting that file. You get the same result by selecting a file in Akita and Command-clicking the Deskbar icon. (With nothing selected—or without Akita—the entire graph opens.)
+- To look at just a part of your collection, hold the **SEN key** and double-click a **folder**, or one of **several selected files** (Command-clicking the Deskbar icon works too). See [A Part of the Graph](#a-part-of-the-graph).
+
+### A Part of the Graph
+
+Opened on a folder or on several files, the Graph shows only the items in it (the files directly in the folder) together with their **direct neighbors**, the items they are related to. The status line names what you are looking at and how many of its files are in the graph.
+
+- **Show › Direct neighbors:** Turn it off to see only the chosen items and the relations among them.
+- **Show › Selection only:** Turn it off to return to the whole graph.
+
+### Layouts
+
+Choose the arrangement with **Layout** above the graph. Your choice is remembered.
+
+- **Neural** (the default): Related items pull each other together into clusters. Good for discovering which groups your collection falls into.
+- **Circular:** All items sit on one circle, ordered into colored arcs by type (when there is only one type, by connected group). Relations are curves through the middle, and those between the same two arcs run together in bundles. Names point outward; where there is no room for all of them, the best-connected items are named first. A legend in the corner names the colors. Arrows also show which way a relation reads when its two directions differ, for example from the citing paper to the cited one. Line labels appear for what you select or point at, or for all lines in a very small graph. This layout works best for a part of your collection, such as a folder or a few selected files.
+
+Switching layouts keeps your selection, and everything below works the same in both.
 
 ### What You See
 
 - **Color and size:** Each dot's color reflects its type (people, documents, places, and so on), and its size grows with the number of connections it has. Well-connected hubs display their names right away; other names appear as you zoom in or select a dot.
 - **Thumbnails:** When you zoom in, items with a thumbnail—such as a paper preview, book cover, portrait, or institution logo—display it as a circular image framed in their type's color. Toggling **Preview** off hides both thumbnails and hover cards.
-- **Direction of links:** Because most relations work both ways, lines show both labels (for example, *"parent of / child of"*). An arrow indicates a one-way relation.
+- **Direction of links:** Because most relations work both ways, lines show both labels (for example, *"parent of / child of"*). An arrow indicates a one-way relation (the [Circular](#layouts) layout shows more of them).
 - **Keeping clutter down:** By default, classifications (labels, topics), contexts, and unconnected items are hidden so they do not overwhelm the layout; you can toggle any of them on using the controls above the graph. Ontologies (which define SEN's types rather than your content) are not shown. The Graph loads up to 2,000 items at once and notifies you in the status bar if your collection is larger.
 
 ### Working With the Graph

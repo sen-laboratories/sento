@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -22,6 +23,10 @@
  * the relations in `SEN:REL:*`. The layout is that of Fruchterman and Reingold (the nodes push each other away, the edges pull their ends together,
  * a weak pull to the middle keeps separate parts of the graph together), which is fine for some thousands of nodes. The same positions are drawn by
  * a view and written as SVG, see ToSvg().
+ *
+ * The other layout is circular (LayoutKind::kCircular): the nodes on one circle, arc by arc for each type (or for each connected part, if all are of one
+ * type), the relations as curves that bend into the circle and are bundled between the arcs, the names pointing outward. What a view and ToSvg() need to
+ * draw it alike is here as well: Graph::EdgeCurve(), Graph::RadialLabelAt(), Graph::RadialLabels().
  */
 namespace sen {
 namespace graph {
@@ -33,6 +38,8 @@ struct Node {
 	std::string	group;		///< what colours it (the type of the file)
 	float		x = 0;
 	float		y = 0;
+	float		angle = 0;		///< circular layout: where on the circle, in radians, clockwise on the screen from three o'clock
+	int			arc = -1;		///< circular layout: the arc of the circle that the node is on (see CircularGeometry)
 	int			degree = 0;	///< the number of edges at it (see Graph::Layout())
 	bool		ontology = false;	///< the file of an ontology (what defines the types: the meta level of SEN), which can be left out
 	int			access = 0;			///< the access level of the thing, 0 public, 1 restricted, 2 private (see SenAccess.h): what is private can be left out
@@ -46,9 +53,88 @@ struct Edge {
 	std::string	inverseLabel;	///< of the opposite direction (reciprocal edges)
 	std::string	type;			///< the relation type
 	bool		reciprocal = false;
+	bool		directed = false;	///< both ways are stored, but from -> to is what the relation says forward ("cites", not "cited by"): see MarkDirected()
 	bool		meta = false;	///< a meta relation (classification, context): drawn lighter
 	int			access = -1;	///< the access level that the relation has of its own (0 public, 1 restricted, 2 private), -1 none: it is as open as its ends
 };
+
+/** How the nodes are placed: by the forces between them, or on a circle (arc by arc for each type). */
+enum class LayoutKind { kNeural, kCircular };
+
+/** A part of the circle of the circular layout, with the nodes of one type (or of one connected part, if all nodes are of one type). */
+struct CircularArc {
+	std::string	group;
+	float		startAngle = 0, endAngle = 0, midAngle = 0;	///< radians, as Node::angle
+	int			count = 0;
+};
+
+/** The circle of the circular layout, in the coordinates of the nodes. */
+struct CircularGeometry {
+	bool		active = false;	///< false: the graph is not laid out as a circle (or has fewer than two nodes)
+	float		centerX = 0, centerY = 0, radius = 0;
+	std::vector<CircularArc>	arcs;
+};
+
+struct Point {
+	float	x = 0, y = 0;
+};
+
+/** A cubic Bezier curve. */
+struct Curve {
+	Point	p[4];
+};
+
+inline Point
+BezierPoint(const Curve& curve, float t)
+{
+	const float u = 1 - t;
+	const float a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+	return Point{a * curve.p[0].x + b * curve.p[1].x + c * curve.p[2].x + d * curve.p[3].x,
+		a * curve.p[0].y + b * curve.p[1].y + c * curve.p[2].y + d * curve.p[3].y};
+}
+
+/** The distance of a point from a curve (made of ten straight pieces); @p bestT is where on the curve (0 at its start) it is nearest. */
+inline float
+DistanceToBezier(float x, float y, const Curve& curve, float* bestT = NULL)
+{
+	const int pieces = 10;
+	float best = 1e30f, at = 0;
+	Point from = curve.p[0];
+	for (int i = 1; i <= pieces; i++) {
+		const Point to = BezierPoint(curve, static_cast<float>(i) / pieces);
+		const float dx = to.x - from.x, dy = to.y - from.y;
+		const float length2 = dx * dx + dy * dy;
+		float t = length2 > 0.0001f ? ((x - from.x) * dx + (y - from.y) * dy) / length2 : 0;
+		t = std::min(std::max(t, 0.0f), 1.0f);
+		const float distance = std::hypot(x - (from.x + t * dx), y - (from.y + t * dy));
+		if (distance < best) {
+			best = distance;
+			at = (i - 1 + t) / pieces;
+		}
+		from = to;
+	}
+	if (bestT != NULL)
+		*bestT = at;
+	return best;
+}
+
+/** Where the name of a node of the circular layout goes: it reads outward from the circle (inward on the left half, so that it is never upside down). */
+struct RadialLabel {
+	float	x = 0, y = 0;		///< the end of the name that is nearest to the circle
+	float	degrees = 0;		///< the turn of the text, clockwise on the screen, between -90 and 90
+	bool	endsThere = false;	///< on the left half: the name ends at (x, y), else it starts there
+};
+
+/** How opaque a curve of the circular layout is (0..255): the selected ones stand out, the others are faint, more so in a large graph. */
+inline int
+CircularEdgeAlpha(bool emphasised, bool dimmed, size_t nodes)
+{
+	if (emphasised)
+		return 255;
+	if (dimmed)
+		return nodes > 300 ? 20 : 35;
+	return nodes > 300 ? 60 : 130;
+}
 
 struct Rgb {
 	uint8_t	r, g, b;
@@ -124,6 +210,13 @@ NodeRadiusAt(int degree, float scale)
 	return NodeRadius(degree) * std::min(std::max(scale, 0.7f), 1.6f);
 }
 
+/** The size of a node on the circle of the circular layout: the hubs of a large graph are not to hide their neighbours. */
+inline float
+CircularNodeRadius(int degree, float scale)
+{
+	return std::min(NodeRadiusAt(degree, scale), 14.0f);
+}
+
 /** A name as it is shown: not longer than 28 characters (UTF-8), cut with an ellipsis. */
 inline std::string
 ShownName(const std::string& name)
@@ -162,6 +255,11 @@ struct SvgOptions {
 	bool	emphasiseLines = true;	///< the lines of the selection are emphasised and the rest is dimmed (not for a picture of the selection alone: only the node stands out)
 	const std::vector<bool>*	nodeLabelShown = NULL;	///< which names are there (the view leaves out those that would lie on others)
 	const std::vector<bool>*	edgeLabelShown = NULL;
+
+	// the circular layout
+	float	nodeExtent = 0;			///< the radius of the largest node as the view draws it (the names are outside of it); 0: as the SVG draws the nodes
+	const std::map<std::string, std::string>*	groupNames = NULL;	///< the names of the types for the legend (else the types themselves)
+	const std::vector<std::string>*	nodeTexts = NULL;	///< the names as the view shows them around the circle (shortened to fit); empty: ShownName()
 };
 
 class Graph {
@@ -224,6 +322,17 @@ public:
 		fList.push_back(edge);
 		fEdges[Key(from, to)] = static_cast<int>(fList.size()) - 1;
 		return true;
+	}
+
+	/**
+	 * The relation between two nodes says something else in each direction, and the edge goes from the forward one ("cites") to the other: the circular
+	 * layout draws it with an arrow although it is stored both ways. The edge has to be there in this direction.
+	 */
+	void MarkDirected(const std::string& fromId, const std::string& toId)
+	{
+		auto found = fEdges.find(Key(IndexOf(fromId), IndexOf(toId)));
+		if (found != fEdges.end())
+			fList[found->second].directed = true;
 	}
 
 	const std::vector<Node>& Nodes() const { return fNodes; }
@@ -312,7 +421,10 @@ public:
 			result.fNodes[added].x = node.x;
 			result.fNodes[added].y = node.y;
 			result.fNodes[added].degree = node.degree;
+			result.fNodes[added].angle = node.angle;
+			result.fNodes[added].arc = node.arc;
 		};
+		result.fCircular = fCircular;
 		for (int index : nodes)
 			take(index);
 		for (int index : edges) {
@@ -339,6 +451,155 @@ public:
 	}
 
 	/**
+	 * A part of the graph: the nodes of @p seedIds (those that are there), with the nodes that they are directly connected to (if @p includeNeighbors), and
+	 * all edges among these nodes. Lay it out again.
+	 */
+	Graph InducedNeighborhood(const std::vector<std::string>& seedIds, bool includeNeighbors = true) const
+	{
+		std::vector<bool> seed(fNodes.size(), false), taken(fNodes.size(), false);
+		for (const std::string& id : seedIds) {
+			const int index = IndexOf(id);
+			if (index >= 0)
+				seed[index] = taken[index] = true;
+		}
+		if (includeNeighbors) {
+			for (const Edge& edge : fList) {
+				if (seed[edge.from])
+					taken[edge.to] = true;
+				if (seed[edge.to])
+					taken[edge.from] = true;
+			}
+		}
+		std::vector<int> nodes, edges;
+		for (size_t i = 0; i < fNodes.size(); i++) {
+			if (taken[i])
+				nodes.push_back(static_cast<int>(i));
+		}
+		for (size_t i = 0; i < fList.size(); i++) {
+			if (taken[fList[i].from] && taken[fList[i].to])
+				edges.push_back(static_cast<int>(i));
+		}
+		return Subgraph(nodes, edges);
+	}
+
+	/** Place the nodes by forces or on a circle (x and y of each, from 0 on) and count the degrees. The same graph always gets the same layout. */
+	void Layout(LayoutKind kind, int iterations = 0)
+	{
+		fCircular = CircularGeometry();
+		for (Node& node : fNodes) {
+			node.angle = 0;
+			node.arc = -1;
+		}
+		if (kind == LayoutKind::kCircular) {
+			_CountDegrees();
+			_CircularLayout();
+		} else
+			Layout(iterations);
+	}
+
+	/** The circle of the circular layout (not active after a layout by forces). */
+	const CircularGeometry& Circular() const { return fCircular; }
+
+	/**
+	 * Circular layout: the curve of an edge in the coordinates of a view (position * scale + offset). It bends towards the middle of the circle, more the
+	 * farther apart its ends are; between two arcs it is drawn towards the middle of each arc, so that the curves between two arcs run together. It starts
+	 * and ends at the rim of the nodes (@p startRadius, @p endRadius).
+	 */
+	Curve EdgeCurve(int index, float scale, float offsetX, float offsetY, float startRadius, float endRadius) const
+	{
+		const Edge& edge = fList[index];
+		const Node& from = fNodes[edge.from];
+		const Node& to = fNodes[edge.to];
+		const Point a{from.x * scale + offsetX, from.y * scale + offsetY}, b{to.x * scale + offsetX, to.y * scale + offsetY};
+		const Point center{fCircular.centerX * scale + offsetX, fCircular.centerY * scale + offsetY};
+		const float radius = fCircular.radius * scale;
+
+		float apart = std::fabs(from.angle - to.angle);
+		while (apart > 2 * kPi)
+			apart -= 2 * kPi;
+		if (apart > kPi)
+			apart = 2 * kPi - apart;
+		const float bend = 0.35f + 0.35f * (apart / kPi);
+
+		const bool between = from.arc != to.arc && fCircular.arcs.size() > 1 && from.arc >= 0 && to.arc >= 0;
+		auto towards = [&](const Node& node) {
+			if (!between)
+				return center;
+			const float mid = fCircular.arcs[node.arc].midAngle;
+			const Point hub{center.x + 0.45f * radius * std::cos(mid), center.y + 0.45f * radius * std::sin(mid)};
+			return Point{(hub.x + center.x) / 2, (hub.y + center.y) / 2};
+		};
+		const Point first = towards(from), second = towards(to);
+
+		Curve curve;
+		curve.p[1] = Point{a.x + bend * (first.x - a.x), a.y + bend * (first.y - a.y)};
+		curve.p[2] = Point{b.x + bend * (second.x - b.x), b.y + bend * (second.y - b.y)};
+		auto trimmed = [](Point end, Point toward, float length) {
+			const float dx = toward.x - end.x, dy = toward.y - end.y;
+			const float distance = std::max(std::hypot(dx, dy), 0.01f);
+			return Point{end.x + dx / distance * length, end.y + dy / distance * length};
+		};
+		curve.p[0] = trimmed(a, curve.p[1], startRadius);
+		curve.p[3] = trimmed(b, curve.p[2], endRadius);
+		return curve;
+	}
+
+	/** Circular layout: how far from the middle of a node its name starts, outside of the largest node (@p nodeExtent) and of the arcs. */
+	float RadialLabelDistance(float nodeExtent) const { return nodeExtent + (fCircular.arcs.size() > 1 ? 13 : 8); }
+
+	/** Circular layout: where the name of a node goes, in the coordinates of a view. */
+	RadialLabel RadialLabelAt(int index, float scale, float offsetX, float offsetY, float nodeExtent) const
+	{
+		const Node& node = fNodes[index];
+		const float distance = RadialLabelDistance(nodeExtent);
+		RadialLabel label;
+		label.x = node.x * scale + offsetX + distance * std::cos(node.angle);
+		label.y = node.y * scale + offsetY + distance * std::sin(node.angle);
+		label.endsThere = std::cos(node.angle) < -0.0001f;
+		label.degrees = node.angle * 180 / kPi + (label.endsThere ? -180 : 0);
+		while (label.degrees > 180)
+			label.degrees -= 360;
+		return label;
+	}
+
+	/**
+	 * Circular layout: which names are shown so that none lies on another. @p priority has a value for each node, -1 for a name that is not wanted, else the
+	 * smaller the more it counts. Of equal ones the first around the circle wins, which spaces them evenly. @p labelRadius is the radius (in the view) on
+	 * which the names start, @p lineHeight the height of a line of text.
+	 */
+	std::vector<bool> RadialLabels(const std::vector<int>& priority, float labelRadius, float lineHeight) const
+	{
+		std::vector<bool> shown(fNodes.size(), false);
+		std::vector<int> order;
+		for (size_t i = 0; i < fNodes.size() && i < priority.size(); i++) {
+			if (priority[i] >= 0)
+				order.push_back(static_cast<int>(i));
+		}
+		std::sort(order.begin(), order.end(), [&](int a, int b) {
+			if (priority[a] != priority[b])
+				return priority[a] < priority[b];
+			return fNodes[a].angle < fNodes[b].angle;
+		});
+		const float least = lineHeight * 0.9f / std::max(labelRadius, 1.0f);
+		std::vector<float> placed;
+		for (int index : order) {
+			const float angle = fNodes[index].angle;
+			bool free = true;
+			for (size_t i = 0; free && i < placed.size(); i++) {
+				float apart = std::fmod(std::fabs(angle - placed[i]), 2 * kPi);
+				if (apart > kPi)
+					apart = 2 * kPi - apart;
+				free = apart >= least;
+			}
+			if (free) {
+				placed.push_back(angle);
+				shown[index] = true;
+			}
+		}
+		return shown;
+	}
+
+	/**
 	 * Place the nodes (x and y of each, from 0 on) and count the degrees. Every connected part of the graph is laid out by itself (the nodes push each
 	 * other away, the edges pull their ends together), then the parts are put next to each other, the biggest first: the many small parts of a graph
 	 * of ontologies and documents do not push each other around, and each is as readable as if it was alone. The same graph always gets the same layout.
@@ -346,12 +607,8 @@ public:
 	void Layout(int iterations = 0)
 	{
 		const int count = static_cast<int>(fNodes.size());
-		for (Node& node : fNodes)
-			node.degree = 0;
-		for (const Edge& edge : fList) {
-			fNodes[edge.from].degree++;
-			fNodes[edge.to].degree++;
-		}
+		fCircular = CircularGeometry();
+		_CountDegrees();
 		if (count == 0)
 			return;
 
@@ -470,15 +727,39 @@ public:
 		const std::string emphasisHex = Hex(palette.emphasis);
 
 		float width = options.width, height = options.height, scale = options.scale, offsetX = options.offsetX, offsetY = options.offsetY;
+		const bool circular = fCircular.active;
 		if (width <= 0) {
 			float left, top, right, bottom;
 			Bounds(&left, &top, &right, &bottom);
+			float margin = options.margin;
+			if (circular) {
+				// (the curves reach into the circle, and the names stand out of it)
+				for (size_t i = 0; i < fList.size(); i++) {
+					const Curve curve = EdgeCurve(static_cast<int>(i), 1, 0, 0, 0, 0);
+					for (const Point& point : curve.p) {
+						left = std::min(left, point.x);
+						right = std::max(right, point.x);
+						top = std::min(top, point.y);
+						bottom = std::max(bottom, point.y);
+					}
+				}
+				float longest = 0;
+				for (const Node& node : fNodes) {
+					const std::string name = ShownName(node.label);
+					size_t characters = 0;
+					for (unsigned char c : name)
+						characters += (c & 0xC0) != 0x80 ? 1 : 0;
+					longest = std::max(longest, characters * options.fontSize * 0.6f);
+				}
+				margin = 20 + longest + RadialLabelDistance(_LargestNode(1, options.nodeExtent));
+			}
 			scale = 1;
-			width = right - left + 2 * options.margin;
-			height = bottom - top + 2 * options.margin;
-			offsetX = options.margin - left;
-			offsetY = options.margin - top;
+			width = right - left + 2 * margin;
+			height = bottom - top + 2 * margin;
+			offsetX = margin - left;
+			offsetY = margin - top;
 		}
+		const float extent = _LargestNode(scale, options.nodeExtent);
 		auto X = [&](const Node& node) { return node.x * scale + offsetX; };
 		auto Y = [&](const Node& node) { return node.y * scale + offsetY; };
 
@@ -513,6 +794,27 @@ public:
 			width, height, width, height, options.fontSize, edgeHex.c_str(), emphasisHex.c_str(), backgroundHex.c_str());
 		svg += buffer;
 
+		// circular: the arcs of the types around the circle (those that have a node here)
+		if (circular && fCircular.arcs.size() > 1) {
+			std::vector<bool> there(fCircular.arcs.size(), false);
+			for (const Node& node : fNodes) {
+				if (node.arc >= 0 && node.arc < static_cast<int>(there.size()))
+					there[node.arc] = true;
+			}
+			const float cx = fCircular.centerX * scale + offsetX, cy = fCircular.centerY * scale + offsetY;
+			const float radius = fCircular.radius * scale + extent + 6;
+			for (size_t i = 0; i < fCircular.arcs.size(); i++) {
+				const CircularArc& arc = fCircular.arcs[i];
+				if (!there[i])
+					continue;
+				snprintf(buffer, sizeof(buffer), "<path d=\"M %.1f %.1f A %.1f %.1f 0 %d 1 %.1f %.1f\" fill=\"none\" stroke=\"%s\" stroke-width=\"3\" "
+					"opacity=\"0.43\"/>\n", cx + radius * std::cos(arc.startAngle), cy + radius * std::sin(arc.startAngle), radius, radius,
+					arc.endAngle - arc.startAngle > kPi ? 1 : 0, cx + radius * std::cos(arc.endAngle), cy + radius * std::sin(arc.endAngle),
+					Hex(GroupColor(arc.group, options.dark)).c_str());
+				svg += buffer;
+			}
+		}
+
 		auto strong = [&](size_t index) {
 			const Edge& edge = fList[index];
 			return options.emphasiseLines && ((selectingNode && (edge.from == options.selectedNode || edge.to == options.selectedNode))
@@ -524,6 +826,20 @@ public:
 			const Node& from = fNodes[edge.from];
 			const Node& to = fNodes[edge.to];
 			const bool emphasised = strong(index), active = !selecting || emphasised;
+			if (circular) {
+				const bool oneWay = !edge.reciprocal || edge.directed;
+				const float startRadius = _RadiusAt(from, scale), endRadius = _RadiusAt(to, scale) + (oneWay ? 1 : 0);
+				const Curve curve = EdgeCurve(static_cast<int>(index), scale, offsetX, offsetY, startRadius, endRadius);
+				const bool arrow = oneWay && std::hypot(X(to) - X(from), Y(to) - Y(from)) > startRadius + endRadius + 8;
+				const std::string color = emphasised ? emphasisHex : (edge.meta ? metaHex : edgeHex);
+				snprintf(buffer, sizeof(buffer),
+					"<path d=\"M %.1f %.1f C %.1f %.1f %.1f %.1f %.1f %.1f\" fill=\"none\" stroke=\"%s\" stroke-width=\"%.1f\" opacity=\"%.2f\"%s/>\n",
+					curve.p[0].x, curve.p[0].y, curve.p[1].x, curve.p[1].y, curve.p[2].x, curve.p[2].y, curve.p[3].x, curve.p[3].y, color.c_str(),
+					emphasised ? kStrongLineWidth : kLineWidth, CircularEdgeAlpha(emphasised, selecting, fNodes.size()) / 255.0f,
+					!arrow ? "" : (emphasised ? " marker-end=\"url(#arrow-strong)\"" : " marker-end=\"url(#arrow)\""));
+				svg += buffer;
+				continue;
+			}
 			float deltaX = X(to) - X(from), deltaY = Y(to) - Y(from);
 			const float length = std::max(std::sqrt(deltaX * deltaX + deltaY * deltaY), 0.01f);
 			deltaX /= length;
@@ -566,14 +882,19 @@ public:
 				continue;
 			const Node& from = fNodes[edge.from];
 			const Node& to = fNodes[edge.to];
-			drawLabel((X(from) + X(to)) / 2, (Y(from) + Y(to)) / 2 + font * 0.35f, label, strong(index) ? textHex : edgeTextHex);
+			Point middle{(X(from) + X(to)) / 2, (Y(from) + Y(to)) / 2};
+			if (circular) {
+				middle = BezierPoint(EdgeCurve(static_cast<int>(index), scale, offsetX, offsetY, _RadiusAt(from, scale),
+					_RadiusAt(to, scale)), 0.5f);
+			}
+			drawLabel(middle.x, middle.y + font * 0.35f, label, strong(index) ? textHex : edgeTextHex);
 		}
 
 		for (size_t index = 0; index < fNodes.size(); index++) {
 			const Node& node = fNodes[index];
 			const bool dimmed = selecting && !related[index];
 			const bool chosen = static_cast<int>(index) == options.selectedNode;
-			const float radius = NodeRadiusAt(node.degree, scale) + (chosen ? 2 : 0);
+			const float radius = _RadiusAt(node, scale) + (chosen ? 2 : 0);
 			const Rgb color = GroupColor(node.group, options.dark);
 			snprintf(buffer, sizeof(buffer),
 				"<circle cx=\"%.1f\" cy=\"%.1f\" r=\"%.1f\" fill=\"#%02x%02x%02x\" stroke=\"%s\" stroke-width=\"%.1f\"%s>",
@@ -588,11 +909,69 @@ public:
 			const bool wanted = options.nodeLabelShown != NULL ? (index < options.nodeLabelShown->size() && (*options.nodeLabelShown)[index]) : options.nodeLabels;
 			if (!wanted)
 				continue;
+			if (circular) {
+				const RadialLabel label = RadialLabelAt(static_cast<int>(index), scale, offsetX, offsetY, extent);
+				char line[240];
+				snprintf(line, sizeof(line), "<text transform=\"translate(%.1f %.1f) rotate(%.1f)\" y=\"%.1f\" text-anchor=\"%s\" fill=\"%s\">",
+					label.x, label.y, label.degrees, font * 0.35f, label.endsThere ? "end" : "start", textHex.c_str());
+				svg += line;
+				const bool given = options.nodeTexts != NULL && index < options.nodeTexts->size() && !(*options.nodeTexts)[index].empty();
+				svg += XmlEscape(given ? (*options.nodeTexts)[index] : ShownName(node.label)) + "</text>\n";
+				continue;
+			}
 			drawLabel(X(node), Y(node) + NodeRadiusAt(node.degree, scale) + font + 2, ShownName(node.label), textHex);
+		}
+
+		// circular: which colour is which type
+		if (circular) {
+			float top = 14;
+			size_t more = 0;
+			for (const std::string& group : LegendGroups(std::max(1, static_cast<int>((height - 4) / (font + 6))), &more)) {
+				const auto name = options.groupNames != NULL ? options.groupNames->find(group) : std::map<std::string, std::string>::const_iterator();
+				const std::string shown = options.groupNames != NULL && name != options.groupNames->end() ? name->second : group;
+				snprintf(buffer, sizeof(buffer), "<circle cx=\"14\" cy=\"%.1f\" r=\"4\" fill=\"%s\"/>\n<text x=\"24\" y=\"%.1f\" fill=\"%s\">", top,
+					Hex(GroupColor(group, options.dark)).c_str(), top + font * 0.35f, textHex.c_str());
+				svg += buffer;
+				svg += XmlEscape(shown) + "</text>\n";
+				top += font + 6;
+			}
+			if (more > 0) {
+				snprintf(buffer, sizeof(buffer), "<text x=\"24\" y=\"%.1f\" fill=\"%s\">+ %zu more</text>\n", top + font * 0.35f, edgeTextHex.c_str(), more);
+				svg += buffer;
+			}
 		}
 
 		svg += "</svg>\n";
 		return svg;
+	}
+
+	/**
+	 * Circular layout: the types that the legend names, in the order around the circle; none if there is only one type among the nodes.
+	 * With `lines` (the lines that there is room for) a longer list leaves the last line for saying how many are not named (`more`).
+	 */
+	std::vector<std::string> LegendGroups(size_t lines = 0, size_t* more = NULL) const
+	{
+		if (more != NULL)
+			*more = 0;
+		std::vector<std::string> groups;
+		if (!fCircular.active)
+			return groups;
+		std::vector<const Node*> around;
+		for (const Node& node : fNodes)
+			around.push_back(&node);
+		std::stable_sort(around.begin(), around.end(), [](const Node* a, const Node* b) { return a->angle < b->angle; });
+		for (const Node* node : around) {
+			if (!node->group.empty() && std::find(groups.begin(), groups.end(), node->group) == groups.end())
+				groups.push_back(node->group);
+		}
+		if (groups.size() < 2)
+			groups.clear();
+		if (lines > 0 && groups.size() > lines) {
+			if (more != NULL)
+				*more = groups.size() - (lines - 1);
+			groups.resize(lines - 1);
+		}
+		return groups;
 	}
 
 	/** Text for an XML attribute or element. */
@@ -613,6 +992,176 @@ public:
 
 private:
 	static constexpr float gap = 70;
+	static constexpr float kPi = 3.14159265358979f;
+
+	void _CountDegrees()
+	{
+		for (Node& node : fNodes)
+			node.degree = 0;
+		for (const Edge& edge : fList) {
+			fNodes[edge.from].degree++;
+			fNodes[edge.to].degree++;
+		}
+	}
+
+	/** the radius of a node at a zoom, in the layout that the graph has */
+	float _RadiusAt(const Node& node, float scale) const
+	{
+		return fCircular.active ? CircularNodeRadius(node.degree, scale) : NodeRadiusAt(node.degree, scale);
+	}
+
+	/** the radius of the largest node at a zoom, or the one that is given */
+	float _LargestNode(float scale, float given) const
+	{
+		if (given > 0)
+			return given;
+		float largest = 0;
+		for (const Node& node : fNodes)
+			largest = std::max(largest, _RadiusAt(node, scale));
+		return largest;
+	}
+
+	/** an angle difference as one between -pi and pi */
+	static float _Turn(float angle)
+	{
+		while (angle > kPi)
+			angle -= 2 * kPi;
+		while (angle <= -kPi)
+			angle += 2 * kPi;
+		return angle;
+	}
+
+	/**
+	 * The circular layout: the nodes on one circle, clockwise from the top. An arc for each type (the largest first), or for each connected part if all
+	 * are of one type (the loose nodes share one), with a gap between the arcs. On an arc the hubs come first; then three passes order the nodes of each arc by where their
+	 * neighbours are (the barycentre), which takes most crossings of the curves away.
+	 */
+	void _CircularLayout()
+	{
+		const int count = static_cast<int>(fNodes.size());
+		if (count < 2) {
+			for (Node& node : fNodes)
+				node.x = node.y = 0;
+			return;
+		}
+
+		std::vector<std::vector<int>> parts;
+		std::map<std::string, std::vector<int>> byGroup;
+		for (int i = 0; i < count; i++)
+			byGroup[fNodes[i].group].push_back(i);
+		if (byGroup.size() > 1) {
+			for (const auto& group : byGroup)
+				parts.push_back(group.second);
+		} else {
+			std::vector<int> parent(count);
+			for (int i = 0; i < count; i++)
+				parent[i] = i;
+			auto root = [&parent](int i) {
+				while (parent[i] != i) {
+					parent[i] = parent[parent[i]];
+					i = parent[i];
+				}
+				return i;
+			};
+			for (const Edge& edge : fList)
+				parent[root(edge.from)] = root(edge.to);
+			std::unordered_map<int, int> partOf;
+			for (int i = 0; i < count; i++) {
+				const int r = root(i);
+				if (partOf.find(r) == partOf.end()) {
+					partOf[r] = static_cast<int>(parts.size());
+					parts.emplace_back();
+				}
+				parts[partOf[r]].push_back(i);
+			}
+		}
+		std::stable_sort(parts.begin(), parts.end(), [](const std::vector<int>& a, const std::vector<int>& b) { return a.size() > b.size(); });
+		if (byGroup.size() <= 1) {
+			// (loose nodes, and more small parts than can be told apart, share the last arc: an arc and a gap for each would only blow up the circle)
+			const size_t most = 12;
+			std::vector<int> rest;
+			while (!parts.empty() && (parts.back().size() < 2 || parts.size() > most)) {
+				rest.insert(rest.end(), parts.back().begin(), parts.back().end());
+				parts.pop_back();
+			}
+			if (!rest.empty())
+				parts.push_back(rest);
+		}
+		for (std::vector<int>& part : parts) {
+			std::sort(part.begin(), part.end(), [this](int a, int b) {
+				const Node& first = fNodes[a];
+				const Node& second = fNodes[b];
+				if (first.degree != second.degree)
+					return first.degree > second.degree;
+				if (first.label != second.label)
+					return first.label < second.label;
+				return first.id < second.id;
+			});
+		}
+
+		// a slot for each node, and one and a half between two arcs
+		const float between = parts.size() > 1 && count > 2 ? 1.5f : 0;
+		const float slots = count + between * parts.size();
+		const float radius = std::max(160.0f, slots * 28.0f / (2 * kPi));
+		const float step = 2 * kPi / slots;
+		std::vector<float> first(parts.size());
+		float slot = 0;
+		for (size_t p = 0; p < parts.size(); p++) {
+			first[p] = -kPi / 2 + step * slot;
+			for (size_t j = 0; j < parts[p].size(); j++) {
+				fNodes[parts[p][j]].angle = first[p] + step * j;
+				fNodes[parts[p][j]].arc = static_cast<int>(p);
+			}
+			slot += parts[p].size() + between;
+		}
+
+		std::vector<std::vector<int>> neighbors(count);
+		for (const Edge& edge : fList) {
+			neighbors[edge.from].push_back(edge.to);
+			neighbors[edge.to].push_back(edge.from);
+		}
+		for (int pass = 0; pass < 3; pass++) {
+			for (size_t p = 0; p < parts.size(); p++) {
+				const float middle = first[p] + step * (parts[p].size() - 1) / 2;
+				std::vector<std::pair<float, int>> keys;
+				for (int index : parts[p]) {
+					// where on this arc the neighbours want the node: on the side of a neighbour of the same arc; for one of another arc
+					// the order is mirrored (the next one clockwise wants the end, the one before the start), so that the curves do not cross
+					float wanted = 0;
+					for (int other : neighbors[index]) {
+						const float turn = _Turn(fNodes[other].angle - middle);
+						if (fNodes[other].arc == static_cast<int>(p))
+							wanted += turn;
+						else
+							wanted += turn >= 0 ? kPi - turn : -kPi - turn;
+					}
+					wanted = neighbors[index].empty() ? _Turn(fNodes[index].angle - middle) : wanted / neighbors[index].size();
+					keys.push_back(std::make_pair(wanted, index));
+				}
+				std::stable_sort(keys.begin(), keys.end(), [](const std::pair<float, int>& a, const std::pair<float, int>& b) { return a.first < b.first; });
+				for (size_t j = 0; j < keys.size(); j++) {
+					parts[p][j] = keys[j].second;
+					fNodes[keys[j].second].angle = first[p] + step * j;
+				}
+			}
+		}
+
+		fCircular.active = true;
+		fCircular.centerX = fCircular.centerY = fCircular.radius = radius;
+		for (Node& node : fNodes) {
+			node.x = radius + radius * std::cos(node.angle);
+			node.y = radius + radius * std::sin(node.angle);
+		}
+		for (size_t p = 0; p < parts.size(); p++) {
+			CircularArc arc;
+			arc.group = fNodes[parts[p].front()].group;
+			arc.count = static_cast<int>(parts[p].size());
+			arc.startAngle = first[p] - step / 2;
+			arc.endAngle = first[p] + step * (arc.count - 1) + step / 2;
+			arc.midAngle = (arc.startAngle + arc.endAngle) / 2;
+			fCircular.arcs.push_back(arc);
+		}
+	}
 
 	/**
 	 * The force layout of one connected part (Fruchterman and Reingold): positions of x and y are made for the edges (pairs of indices). There is no wall: a weak
@@ -684,6 +1233,7 @@ private:
 	std::vector<Edge>					fList;
 	std::unordered_map<std::string, int>	fIndex;
 	std::unordered_map<uint64_t, int>	fEdges;
+	CircularGeometry					fCircular;
 };
 
 }	// namespace graph

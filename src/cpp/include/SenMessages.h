@@ -307,6 +307,7 @@ inline constexpr char kUseSenFileTypes[]       = "SEN:useFileTypes";
 inline constexpr char kDarkMode[]               = "SEN:darkMode";
 /** bool in the settings: the graph follows what is open and selected in Akita, and shows there what is clicked in it; default false */
 inline constexpr char kGraphSync[]              = "SEN:graphSync";
+inline constexpr char kGraphLayout[]            = "SEN:graphLayout";   ///< string: "neural" (the default) or "circular"
 /** string in the settings: the name of the current context (global if there is none) */
 inline constexpr char kCurrentContext[]        = "SEN:currentContext";
 inline constexpr char kContextPathRef[]        = "SEN:contextPathRef";

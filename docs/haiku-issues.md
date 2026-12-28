@@ -223,3 +223,12 @@ none. Note that `rmattr` exits with 0 although it failed, so a script does not n
 
 `sen-oni/scripts/oni.sh` overwrites since 2026-12-22: an empty checksum (`SEN:onto:sum`) matches no folder, and the file manager reads saved columns only as raw data, so `_trk/columns_le` and
 `_trk/columns` written as an empty string give the default columns (checked in Akita).
+
+## 19. Many see-through lines on top of each other leave black patches
+
+Seen on hrev60677. A view draws hundreds of thin lines or curves in `B_OP_ALPHA` with a solid pattern: where faint, nearly level ones lie on each other, the pixels get darker than the background and end up black, often with a
+sharp flat edge. The fast path for a run of pixels in one colour (`DrawingModeAlphaPOSolid.h`) passes `alpha >> 8` to `blend_line32()` (`headers/private/app/drawing_support.h`), which computes `(pixel * (255 - a)) >> 8`
+for each channel. With little coverage `a` is 0: nothing is added, and the pixel still loses 1/256 every time.
+
+**Workaround:** a pattern that is not solid takes the other blend path, which rounds correctly. Set the high and the low colour to the same colour and draw with `B_MIXED_COLORS`
+(`StrokeBezier(points, B_MIXED_COLORS)`): it looks the same as solid. The circular layout of the SEN graph does that (`sen-core/src/ui/GraphWindow.cpp`).
