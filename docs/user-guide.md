@@ -152,7 +152,7 @@ Press **V** to open the **Render movie** dialog and export a flight as video. Mo
 
 - **Theme:** Choose **Auto-Cycle** (which switches to a new theme each time the flight enters a new Context—just like pressing **A** in Flow, starting with the theme currently playing) or pick any one of the seven themes. By default, it matches whichever mode is currently active in Flow.
 - **Rotation:** Soft turns of the view during the flight, each with a change of direction towards another dense part of the graph, like pressing **R** in Flow. It is **Off** by default; choose **Now and then** or **Often** to turn it on.
-- **Length:** 10 seconds to 10 minutes, or **Complete tour**: the flight visits each chosen context, shows everything in it, and the movie ends by itself. It lasts at least a minute, longer if there is much to credit, so a small context comes round again. Every movie ends by fading to black.
+- **Length:** 10 seconds to 10 minutes, or **Complete tour**: the flight visits each chosen context and shows everything in it. It then brings items back, but only where that shows a relation that has not been on the screen yet (that an item belongs to a context is not counted: that is what the context's own part of the tour shows). Then the movie ends by itself. Nothing is repeated to fill time, so a small context makes a short movie. Every movie ends by fading to black.
 - **Size** (854 × 480, 1280 × 720, or 1920 × 1080—limited to sizes that fit your screen), **Speed** (24, 25, or 30 fps), and **Format** (Matroska, AVI, or Ogg Theora).
 
 **Scope** (what the movie shows)
@@ -168,7 +168,7 @@ Press **V** to open the **Render movie** dialog and export a flight as video. Mo
 
 **Attribution / End Credits**
 
-- **Add credits** closes the movie with credits for what it shows. After the flight they appear over the darkened picture: who shared it (the name and licence of your last [export](#exporting), if you gave them), the pictures whose licence asks to be named, the public domain pictures, and the data sources, followed by **Made with SEN**. They are added to the **Length** you chose. Left to the text (**As long as the text needs**), they take at most a fifth of the movie and roll faster to fit; the roll slows down once only **Made with SEN** is left, and that last picture stays as long as ever. In a short movie with much to credit they become hard to read: choose a longer movie, or a length for the credits.
+- **Add credits** closes the movie with credits for what it shows. After the flight they appear over the darkened picture: who shared it (the name and licence of your last [export](#exporting), if you gave them), the pictures whose licence asks to be named, the public domain pictures, and the data sources, followed by **Made with SEN**. They are added to the **Length** you chose. Left to the text (**As long as the text needs**), they take about a fifth of the movie at most and roll faster to fit, though never more than three times their normal speed, so after a short flight a long list takes a larger share; the roll slows down once only **Made with SEN** is left, and that last picture stays as long as ever. You can also choose a length for the credits yourself.
 - **Duration:** **As long as the text needs** (the default), or a fixed time from 10 seconds to 2 minutes.
 - **Rolling credits:** The credits scroll up. Untick it to show them as still pages, one after the other.
 - The credits can only be as complete as what SEN has recorded. A picture marked *licence not recorded* is one to check before you publish the movie.
