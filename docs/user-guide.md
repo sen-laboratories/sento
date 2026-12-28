@@ -82,9 +82,9 @@ The Graph visualizes your SEN collection as an interactive network: each **dot (
 
 Flow offers an entirely different way to experience your knowledge graph: rather than a map to manage, it is a slow, meditative **flight through your collection**. Items drift toward you out of the dark, illuminate with their names and types as they pass through the center of view, and generate an evolving musical score shaped by what you pass. Think of it as an ambient screensaver woven from your own work and interests.
 
-Flow runs as its own separate program (`sen_flow`, bundled with the SEN server), so its visuals and audio never interfere with SEN's background work.
+Flow runs as its own separate program (**SEN Flow**, bundled with the SEN server), so its visuals and audio never interfere with SEN's background work.
 
-![A flight through the graph in the Epic theme](images/beta12/flow-epic.png)
+![A flight through the graph in the Afterglow theme](images/beta12/flow-epic.png)
 
 ### Starting Flow
 
@@ -110,7 +110,7 @@ A theme pairs a color palette, flight pace, and musical arrangement. Press keys 
 | **4** | **Asian (Zen)** | Pentatonic scale with Taiko drums, shakuhachi flute, koto, and dulcimer, all moving in step with the Taiko pulse. |
 | **5** | **Deep Space** | Lush synthesizer pads, deep sub-bass, cavernous reverb, and gently cross-fading notes. |
 | **6** | **Warm Groove** | Around 108 BPM: patterned bass, muted guitar chops, Rhodes electric piano, vibraphone, and soft piano. The most upbeat theme. |
-| **7** | **Epic** | Progressive rock in E minor, at an unhurried 68 BPM in a cavernous hall: a singing fretless bass, a Rhodes piano with tremolo, chamber strings, rolling acoustic guitar arpeggios for individual items, and a lead guitar with stereo echoes for labels. |
+| **7** | **Afterglow** | Ambient progressive rock in E minor, at an unhurried 68 BPM in a cavernous hall: a singing fretless bass, a Rhodes piano with tremolo, chamber strings, rolling acoustic guitar arpeggios for individual items, and a lead guitar with stereo echoes for labels. |
 
 ![The same graph in the Classical theme](images/beta12/flow-classical.png)
 
@@ -121,9 +121,9 @@ A theme pairs a color palette, flight pace, and musical arrangement. Press keys 
 | **1** – **7** | Select a theme and **save it** for future sessions (briefly shows the theme name and theme list at the bottom). |
 | **T** | Cycle to the next theme without changing your saved default. |
 | **A** | Toggle automatic theme switching whenever you enter a new Context *(saved)*. |
-| **M** | Mute or unmute sound *(saved)*. |
+| **M** | Mute or unmute sound *(saved)*. If it is muted, Flow says so briefly when it starts. |
 | **Space** | Pause or resume the flight. |
-| **R** | Gently bank and steer toward another dense cluster in the graph. Turn speed matches the theme's tempo (slow in *Epic*, brisk in *Warm Groove*). |
+| **R** | Gently bank and steer toward another dense cluster in the graph. Turn speed matches the theme's tempo (slow in *Afterglow*, brisk in *Warm Groove*). |
 | **F** | Toggle full-screen mode (**Esc** exits). In full-screen mode, the mouse pointer hides automatically when idle. |
 | **S** | Save a screenshot of the current frame to your Desktop. |
 | **I** | Toggle technical stats (frame rate, timing, dimensions) in the top-left corner. |
@@ -152,7 +152,7 @@ Press **V** to open the **Render movie** dialog and export a flight as video. Mo
 
 - **Theme:** Choose **Auto-Cycle** (which switches to a new theme each time the flight enters a new Context—just like pressing **A** in Flow, starting with the theme currently playing) or pick any one of the seven themes. By default, it matches whichever mode is currently active in Flow.
 - **Rotation:** Soft turns of the view during the flight, each with a change of direction towards another dense part of the graph, like pressing **R** in Flow. It is **Off** by default; choose **Now and then** or **Often** to turn it on.
-- **Length:** 10 seconds to 10 minutes, or **Complete tour**: the flight visits each chosen context once, shows everything in it once, and the movie ends by itself.
+- **Length:** 10 seconds to 10 minutes, or **Complete tour**: the flight visits each chosen context, shows everything in it, and the movie ends by itself. It lasts at least a minute, longer if there is much to credit, so a small context comes round again. Every movie ends by fading to black.
 - **Size** (854 × 480, 1280 × 720, or 1920 × 1080—limited to sizes that fit your screen), **Speed** (24, 25, or 30 fps), and **Format** (Matroska, AVI, or Ogg Theora).
 
 **Scope** (what the movie shows)
@@ -168,7 +168,7 @@ Press **V** to open the **Render movie** dialog and export a flight as video. Mo
 
 **Attribution / End Credits**
 
-- **Add credits** closes the movie with credits for what it shows. After the flight they appear over the darkened picture: who shared it (the name and licence of your last [export](#exporting), if you gave them), the pictures whose licence asks to be named, the public domain pictures, and the data sources, followed by **Made with SEN**. They are added to the **Length** you chose.
+- **Add credits** closes the movie with credits for what it shows. After the flight they appear over the darkened picture: who shared it (the name and licence of your last [export](#exporting), if you gave them), the pictures whose licence asks to be named, the public domain pictures, and the data sources, followed by **Made with SEN**. They are added to the **Length** you chose. Left to the text (**As long as the text needs**), they take at most a fifth of the movie and roll faster to fit; the roll slows down once only **Made with SEN** is left, and that last picture stays as long as ever. In a short movie with much to credit they become hard to read: choose a longer movie, or a length for the credits.
 - **Duration:** **As long as the text needs** (the default), or a fixed time from 10 seconds to 2 minutes.
 - **Rolling credits:** The credits scroll up. Untick it to show them as still pages, one after the other.
 - The credits can only be as complete as what SEN has recorded. A picture marked *licence not recorded* is one to check before you publish the movie.
