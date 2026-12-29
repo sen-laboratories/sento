@@ -684,7 +684,7 @@ private:
 		for (const NodeKey& node : fRelationNodes) {
 			const std::string from = IdOf(End(node, true)), to = IdOf(End(node, false));
 			if (from.empty() || to.empty()) {
-				Note("a relation whose ends are not both in the file: " + node.second);
+				Note("relation skipped because one or both endpoints aren't in the file: " + node.second);
 				continue;
 			}
 			std::string given = Literal(node, pred::kRelationType);

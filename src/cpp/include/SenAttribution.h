@@ -52,9 +52,9 @@ inline std::string
 DatasetRights(const std::string& creator, const std::string& license)
 {
 	const std::string who = creator.empty() ? "the person who shared this" : creator;
-	std::string text = license.empty() ? "No licence is given for the work of " + who + " itself: ask before passing it on."
+	std::string text = license.empty() ? "No license is specified for the work of " + who + " itself — please ask before sharing."
 		: "The work of " + who + " itself is shared under " + LicenseName(license) + ".";
-	return text + " Data, pictures and texts from other sources keep their own terms, which are named with each source.";
+	return text + " Data, images, and text from external sources keep their own terms, listed with each source.";
 }
 
 /** what is to be said of one object of an imported dataset, empty if the dataset says nothing of who shares it */
@@ -63,15 +63,15 @@ RightsOf(const Dataset& dataset, const Entity& entity)
 {
 	if (dataset.creator.empty() && dataset.license.empty())
 		return std::string();
-	std::string text = "Shared by " + (dataset.creator.empty() ? std::string("someone who is not named") : dataset.creator);
-	text += dataset.license.empty() ? ", no licence given." : " under " + LicenseName(dataset.license) + ".";
+	std::string text = "Shared by " + (dataset.creator.empty() ? std::string("an unnamed contributor") : dataset.creator);
+	text += dataset.license.empty() ? ", no license specified." : " under " + LicenseName(dataset.license) + ".";
 	std::string from;
 	for (const sources::Source* source : SourcesOf(entity.attributes)) {
 		from += (from.empty() ? "" : ", ") + std::string(source->title);
 		if (source->licenseName[0] != '\0')
 			from += std::string(" (") + source->licenseName + ")";
 	}
-	return from.empty() ? text : text + " Data from " + from + " stays under its own terms.";
+	return from.empty() ? text : text + " Data from " + from + " keeps its own terms.";
 }
 
 namespace detail {
@@ -214,7 +214,7 @@ AttributionText(const Dataset& dataset, Gaps* gaps = nullptr)
 
 	std::string text = "# Attribution" + (dataset.title.empty() ? std::string() : ": " + dataset.title) + "\n\n";
 	text += "- Shared by: " + (dataset.creator.empty() ? std::string("not stated") : dataset.creator) + "\n";
-	text += "- Licence of their own work: "
+	text += "- License of their own work: "
 		+ (dataset.license.empty() ? std::string("none given") : LicenseName(dataset.license) + " (" + dataset.license + ")") + "\n";
 	if (!dataset.generatedAt.empty())
 		text += "- Exported: " + dataset.generatedAt + (dataset.software.empty() ? std::string() : " with " + dataset.software) + "\n";
@@ -222,20 +222,20 @@ AttributionText(const Dataset& dataset, Gaps* gaps = nullptr)
 		std::string names;
 		for (const std::string& name : earlier)
 			names += (names.empty() ? "" : ", ") + name;
-		text += "- Holds objects that were shared by: " + names + "\n";
+		text += "- Includes objects shared by: " + names + "\n";
 	}
-	text += "\n## Before you pass it on\n\n";
-	text += "- Data, pictures and texts from other sources keep their own terms.\n";
+	text += "\n## Before you share\n\n";
+	text += "- Data, images, and text from external sources keep their own terms.\n";
 	if (unlicensed > 0)
-		text += "- **Pictures without a recorded licence: " + std::to_string(unlicensed) + ".** Check them before you publish them.\n";
+		text += "- **Images without a recorded license: " + std::to_string(unlicensed) + ".** Check their rights before publishing.\n";
 	if (unlicensedFiles > 0)
-		text += "- **Files without a recorded licence: " + std::to_string(unlicensedFiles) + ".** Do not pass them on unless you know that you may.\n";
+		text += "- **Files without a recorded license: " + std::to_string(unlicensedFiles) + ".** Do not share unless you know you have permission.\n";
 	if (!pictures.empty())
-		text += "- The pictures are kept scaled down. Where you show one, give its credit and licence with it (Creative Commons licences ask to say so, too, if it was changed).\n";
-	text += "- Descriptions and abstracts can be protected by the rights of their authors or publishers, also where the data around them is free.\n";
+		text += "- Images are stored scaled down. When displaying one, include its credit and license (Creative Commons licenses also require noting modifications).\n";
+	text += "- Descriptions and abstracts may remain protected by their authors' or publishers' rights even when surrounding metadata is open.\n";
 
 	if (!used.empty()) {
-		text += "\n## Data sources\n\n| Source | Licence | Objects | What to know |\n|---|---|---|---|\n";
+		text += "\n## Data sources\n\n| Source | License | Objects | What to know |\n|---|---|---|---|\n";
 		for (const sources::Source& source : sources::All()) {
 			auto found = used.find(&source);
 			if (found == used.end())
@@ -246,11 +246,11 @@ AttributionText(const Dataset& dataset, Gaps* gaps = nullptr)
 		}
 	}
 	if (!pictures.empty())
-		text += "\n## Pictures and logos\n\n| Of | Picture | Credit | Licence |\n|---|---|---|---|\n" + pictures;
+		text += "\n## Pictures and logos\n\n| Of | Picture | Credit | License |\n|---|---|---|---|\n" + pictures;
 	if (!copies.empty())
-		text += "\n## Copies of publications (links)\n\n| Publication | Copy | Licence |\n|---|---|---|\n" + copies;
+		text += "\n## Publication copies (links)\n\n| Publication | Copy | License |\n|---|---|---|\n" + copies;
 	if (!files.empty())
-		text += "\n## Files that are part of the export\n\n| File | Licence |\n|---|---|\n" + files;
+		text += "\n## Exported files\n\n| File | License |\n|---|---|\n" + files;
 	if (gaps != nullptr) {
 		gaps->pictures = unlicensed;
 		gaps->files = unlicensedFiles;

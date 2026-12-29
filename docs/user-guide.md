@@ -168,7 +168,7 @@ Press **V** to open the **Render movie** dialog and export a flight as video. Mo
 **Movie**
 
 - **Theme:** Choose **Auto-Cycle** (which switches to a new theme each time the flight enters a new Context—just like pressing **A** in Flow, starting with the theme currently playing) or pick any one of the seven themes. By default, it matches whichever mode is currently active in Flow.
-- **Rotation:** Soft turns of the view during the flight, each with a change of direction towards another dense part of the graph, like pressing **R** in Flow. It is **Off** by default; choose **Now and then** or **Often** to turn it on.
+- **Rotation:** Soft turns of the view during the flight, each with a change of direction towards another dense part of the graph, like pressing **R** in Flow. It is **Off** by default; choose **Occasionally** or **Often** to turn it on.
 - **Length:** 10 seconds to 10 minutes, or **Complete tour**: the flight visits each chosen context and shows everything in it. It then brings items back, but only where that shows a relation that has not been on the screen yet (that an item belongs to a context is not counted: that is what the context's own part of the tour shows). Then the movie ends by itself. Nothing is repeated to fill time, so a small context makes a short movie. Every movie ends by fading to black.
 - **Size** (854 × 480, 1280 × 720, or 1920 × 1080—limited to sizes that fit your screen), **Speed** (24, 25, or 30 fps), and **Format** (Matroska, AVI, or Ogg Theora).
 
@@ -186,9 +186,9 @@ Press **V** to open the **Render movie** dialog and export a flight as video. Mo
 **Attribution / End Credits**
 
 - **Add credits** closes the movie with credits for what it shows. After the flight they appear over the darkened picture: who shared it (the name and licence of your last [export](#exporting), if you gave them), the pictures whose licence asks to be named, the public domain pictures, and the data sources, followed by **Made with SEN**. They are added to the **Length** you chose. Left to the text (**As long as the text needs**), they take about a fifth of the movie at most and roll faster to fit, though never more than three times their normal speed, so after a short flight a long list takes a larger share; the roll slows down once only **Made with SEN** is left, and that last picture stays as long as ever. You can also choose a length for the credits yourself.
-- **Duration:** **As long as the text needs** (the default), or a fixed time from 10 seconds to 2 minutes.
+- **Duration:** **Fit to text length** (the default), or a fixed time from 10 seconds to 2 minutes.
 - **Rolling credits:** The credits scroll up. Untick it to show them as still pages, one after the other.
-- The credits can only be as complete as what SEN has recorded. A picture marked *licence not recorded* is one to check before you publish the movie.
+- The credits can only be as complete as what SEN has recorded. A picture marked *license not recorded* is one to check before you publish the movie.
 
 **Before the movie renders**
 
@@ -276,8 +276,8 @@ Choose **Context › Import...** (below **Export...**) to read an N-Quads or JSO
 - **Into context:** Import into the **current context**, another **selected context**, or a **new context** (whose name is pre-filled from the export's title or filename).
 - **Context membership:** Everything you import (other than labels and topics), including items that were already there, is associated with the context that you import into. The default context needs no association.
 - **Non-destructive merging:** Items that already exist in SEN (matching internal ID) are never overwritten—only missing attributes are filled in, and their file contents remain untouched. Labels and topics with the same name as existing ones are merged into them.
-- **Restoring attached files:** Documents that are not already on your system (such as a PDF) can be recreated only if the export included their contents and the `.files` folder sits alongside the export file. When available, **Restore the content of the files (N)** is checked by default (otherwise it is shown greyed out). Every file is verified against its SHA-256 checksum during import; any corrupted file is skipped. Restored documents are placed in the target context's Library rather than their original folder paths.
-- **Missing ontology check:** Before importing, SEN compares the export's required ontologies against what you have installed. A green indicator reads **All ontologies available.**; an orange warning lists any missing or outdated ontologies (for example, **2 ontologies missing: people, books**). Click **Install...** to open Terminal with `pkgman install` ready to review and confirm—once installation finishes, the import window automatically rechecks.
+- **Restoring attached files:** Documents that are not already on your system (such as a PDF) can be recreated only if the export included their contents and the `.files` folder sits alongside the export file. When available, **Restore file contents (N)** is checked by default (otherwise it is shown greyed out). Every file is verified against its SHA-256 checksum during import; any corrupted file is skipped. Restored documents are placed in the target context's Library rather than their original folder paths.
+- **Missing ontology check:** Before importing, SEN compares the export's required ontologies against what you have installed. A green indicator reads **All required ontologies are installed.**; an orange warning lists any missing or outdated ontologies (for example, **2 ontologies missing: people, books**). Click **Install...** to open Terminal with `pkgman install` ready to review and confirm—once installation finishes, the import window automatically rechecks.
 
 ## The Settings Window
 
@@ -289,9 +289,9 @@ Choose **Settings** from the SEN Deskbar menu to adjust all SEN preferences in o
 
 - **SEN key:** The modifier key used for SEN actions (Command-dragging to link files, clicking the Deskbar icon, or opening the Graph in Akita). Defaults to Haiku's standard shortcut key, and can be switched to Option, Control, or Shift.
 - **Use Akita instead of Tracker:** Makes Akita your default file manager starting at your next login. *(To switch immediately from Terminal, run `akita start` or `akita stop`.)*
-- **Use the FileTypes of SEN instead of the one of Haiku:** Replaces Haiku's default FileTypes utility—including its entry in the Deskbar's **Preferences** menu—with SEN's enhanced version.
+- **Use SEN FileTypes instead of Haiku's:** Replaces Haiku's default FileTypes utility—including its entry in the Deskbar's **Preferences** menu—with SEN's enhanced version.
 - **Library name:** Sets the folder name for your [Library](#the-library) (default: `Library`). Renaming this setting does not move an existing Library folder.
-- **New objects belong to the current context:** Automatically links newly created files and extracted entities to whichever context is active (see [The Library](#the-library)).
+- **Add new objects to the current context:** Automatically links newly created files and extracted entities to whichever context is active (see [The Library](#the-library)).
 
 ### SEN › Location *(requires Basho)*
 
@@ -309,9 +309,9 @@ Shared settings that apply across all plugins:
 
 ![Plugins](images/beta5/settings-plugins.png)
 
-- **Extract entities into:** Choose **Files** to create a dedicated file for every person (author, actor, director) a plugin discovers, or **Attributes** to simply store their names in the file's metadata.
-- **Ask which one if several are found:** When looking up a book, movie, or paper returns multiple possible matches, displays a picker window so you can choose the right one. Turn this off to automatically accept the top match.
-- **Max. number of entities to extract:** Caps how many people a plugin extracts from long lists (taking the first entries), using a slider from **None** to **All** (unlimited).
+- **Store extracted entities as:** Choose **Files** to create a dedicated file for every person (author, actor, director) a plugin discovers, or **Attributes** to simply store their names in the file's metadata.
+- **Ask when multiple matches are found:** When looking up a book, movie, or paper returns multiple possible matches, displays a picker window so you can choose the right one. Turn this off to automatically accept the top match.
+- **Max. entities to extract:** Caps how many people a plugin extracts from long lists (taking the first entries), using a slider from **None** to **All** (unlimited).
 
 ### Enrich
 
@@ -350,7 +350,7 @@ When SEN or a plugin creates supporting items—such as a paper's authors, a mov
 
 ### Automatic Context Membership
 
-By default, **New objects belong to the current context**: anything you create while a context is active—a new file, a relation, or people extracted by a plugin—is automatically associated with that context, just as if it were a [sticky classification](#sticky-classifications). Choosing **Open related...** on the context reveals everything belonging to it.
+By default, **Add new objects to the current context**: anything you create while a context is active—a new file, a relation, or people extracted by a plugin—is automatically associated with that context, just as if it were a [sticky classification](#sticky-classifications). Choosing **Open related...** on the context reveals everything belonging to it.
 
 You can turn this off in **Settings › SEN › Core**, after which only classifications you explicitly mark as sticky are applied automatically. (The default context represents all files and is never explicitly attached.)
 
@@ -366,7 +366,7 @@ In Akita's context menu and File menu, **Open** and **Open with...** share a sin
 
 When you install a new ontology or plugin, Haiku can occasionally assign the **plugin itself** as the default app for a file type—meaning double-clicking such a file would silently trigger a background plugin instead of opening a viewer. Whenever SEN detects this, it automatically opens the **Preferred applications** dialog listing the affected types.
 
-Click the middle column (or press **Space**) to choose the app you want—such as **Shoji**—or pick *(automatic)* to let the system decide. Click **Apply** to save your choices, or **Keep as they are** to leave settings untouched. This dialog only appears when there is actually something to decide.
+Click the middle column (or press **Space**) to choose the app you want—such as **Shoji**—or pick *(automatic)* to let the system decide. Click **Apply** to save your choices, or **Keep current** to leave settings untouched. This dialog only appears when there is actually something to decide.
 
 ## Enriching a File
 
@@ -374,7 +374,7 @@ Right-click a file in Akita and choose **Enrich** to look up rich metadata and c
 
 - **Scientific paper PDFs (Paperboy):** Queries OpenAlex, arXiv, Semantic Scholar, and DBLP to fill in bibliographic details and create **Person** entries for the authors.
 - **Books (BERT):** Queries OpenLibrary for book metadata, downloads the cover as a thumbnail, creates **Person** entries for the authors, and turns book subjects into **Topics** in your current context.
-- **Movies (Akari):** Queries The Movie Database (TMDB) for title, release year, runtime, genres, external links, and poster thumbnail. Creates **Person** entries for the director, crew, and cast—each linked via a **Contribution** relation noting their role, character, and credit order. Movie genres can also become **Topics** (enabled via **Make topics of the genres** in Akari's settings), seamlessly shared with books and papers on the same subjects.
+- **Movies (Akari):** Queries The Movie Database (TMDB) for title, release year, runtime, genres, external links, and poster thumbnail. Creates **Person** entries for the director, crew, and cast—each linked via a **Contribution** relation noting their role, character, and credit order. Movie genres can also become **Topics** (enabled via **Create topics for genres** in Akari's settings), seamlessly shared with books and papers on the same subjects.
   - *Setup:* Akari requires a free **TMDB key**. Register at [themoviedb.org](https://www.themoviedb.org), copy your *API Key* (or *API Read Access Token*) from *Settings › API*, and paste it into **Settings › Plugins › Enrich › SEN Akari**.
 - **Places and locations (Spaces):** Queries OpenStreetMap and Wikidata for names, categories, coordinates, addresses, links, and photos (see [Places and Spatial Relations](#places-and-spatial-relations)).
 
@@ -615,7 +615,7 @@ Each template can have its own look—**font**, **size**, and **background color
 - **Live preview:** Click **Preview** to open a read-only sample that updates as you switch templates or adjust settings.
 - **Apply to all:** Copies the selected template's look to every template, asking for confirmation before replacing any custom styling you already chose yourself.
 - **Fonts:** Installing the optional `journal_fonts` package adds a curated set of free writing fonts, listed first in the menu. Any font not installed on your system is automatically omitted.
-- **Show front matter?:** Controls whether the **Meta** panel in Shoji starts hidden (**Hide**, the default), **Folded**, or **Open**.
+- **Front matter display:** Controls whether the **Meta** panel in Shoji starts hidden (**Hide**, the default), **Collapsed**, or **Open**.
 
 ![The journal settings: templates, style and rules](images/beta12/journal-settings.png)
 

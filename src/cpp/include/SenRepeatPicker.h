@@ -61,7 +61,7 @@ struct RepeatPickerLabels {
 	std::string doesNotRepeat = "Doesn't repeat";
 	std::string ok = "OK";
 	std::string cancel = "Cancel";
-	std::string more = "This repeat says more than can be set here; OK replaces it.";
+	std::string more = "This recurrence uses options that can't be edited here. Clicking OK will replace it.";
 };
 
 /**

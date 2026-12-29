@@ -91,7 +91,7 @@ TEST(BadLinesAreSkippedAndNamed)
 		"<urn:a> <urn:p> <urn:o> .\n";
 	CHECK_EQ(ParseNQuads(text, &quads, &error), static_cast<size_t>(4));
 	CHECK_EQ(quads.size(), static_cast<size_t>(2));
-	CHECK_STR(error, "line 2: the statement does not end with a dot");
+	CHECK_STR(error, "line 2: statement must end with a period");
 }
 
 TEST(AttributeNamesAndTheirIris)

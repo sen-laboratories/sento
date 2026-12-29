@@ -440,15 +440,15 @@ TEST(TheCreditsSayWhatIsNotKnown)
 	CHECK(text.find("# Attribution: History") == 0);
 	CHECK(text.find("Shared by: not stated") != std::string::npos);
 	CHECK(text.find("Ada \\| Lovelace") != std::string::npos);
-	CHECK(text.find("Pictures without a recorded licence: 2.") != std::string::npos);
+	CHECK(text.find("Images without a recorded license: 2.") != std::string::npos);
 	CHECK(text.find("Wikimedia Commons") != std::string::npos);
 	CHECK(RightsOf(dataset, person).empty());
 
 	// who shared something before is named, a plugin that made something is not
 	dataset.entities[0].attributes.push_back(Text("prov:wasAttributedTo", "application/x-vnd.sen-plugin.sen-labs.pdf-extractor"));
-	CHECK(AttributionText(dataset).find("that were shared by") == std::string::npos);
+	CHECK(AttributionText(dataset).find("objects shared by") == std::string::npos);
 	dataset.entities[1].attributes.push_back(Text("prov:wasAttributedTo", "B. Earlier"));
-	CHECK(AttributionText(dataset).find("that were shared by: B. Earlier\n") != std::string::npos);
+	CHECK(AttributionText(dataset).find("objects shared by: B. Earlier\n") != std::string::npos);
 	dataset.entities[0].attributes.pop_back();
 	dataset.entities[1].attributes.pop_back();
 
@@ -458,7 +458,7 @@ TEST(TheCreditsSayWhatIsNotKnown)
 	AttributionText(dataset, &gaps);
 	CHECK_EQ(gaps.pictures, static_cast<size_t>(1));
 	CHECK(AttributionText(dataset).find("[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)") != std::string::npos);
-	CHECK_STR(RightsOf(dataset, dataset.entities[0]), "Shared by A. Sharer under CC BY 4.0. Data from Wikidata (CC0 1.0), Wikimedia Commons stays under its own terms.");
+	CHECK_STR(RightsOf(dataset, dataset.entities[0]), "Shared by A. Sharer under CC BY 4.0. Data from Wikidata (CC0 1.0), Wikimedia Commons keeps its own terms.");
 }
 
 TEST(ALinkThatIsWrittenAsAnIriIsAValue)

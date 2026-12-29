@@ -37,7 +37,7 @@ All()
 	static const char kCc0[] = "https://creativecommons.org/publicdomain/zero/1.0/";
 	static const std::vector<Source> sources = {
 		{"arxiv", "arXiv", "https://arxiv.org/", kCc0, "CC0 1.0",
-			"The metadata is free to reuse; each paper keeps the licence that its authors chose.", {"arxiv.org"}, {}, {"arxiv"}},
+			"The metadata is free to reuse; each paper keeps the license that its authors chose.", {"arxiv.org"}, {}, {"arxiv"}},
 		{"crossref", "Crossref", "https://www.crossref.org/", "", "",
 			"Bibliographic metadata is free to reuse; abstracts stay the property of their publishers or authors.", {"api.crossref.org", "crossref.org"}, {}, {"crossref"}},
 		{"dblp", "dblp", "https://dblp.org/", kCc0, "CC0 1.0", "", {"dblp.org", "dblp.uni-trier.de"}, {}, {"dblp"}},
@@ -46,7 +46,7 @@ All()
 		{"libravatar", "Libravatar", "https://www.libravatar.org/", "", "",
 			"A picture belongs to the person whose account it is.", {"seccdn.libravatar.org", "cdn.libravatar.org", "libravatar.org"}, {"Libravatar"}, {}},
 		{"github", "GitHub", "https://github.com/", "", "",
-			"A picture belongs to the person or organisation whose account it is.", {"avatars.githubusercontent.com"}, {"GitHub"}, {}},
+			"A picture belongs to the person or organization whose account it is.", {"avatars.githubusercontent.com"}, {"GitHub"}, {}},
 		{"fediverse", "Fediverse accounts", "https://joinfediverse.wiki/", "", "",
 			"A picture or text belongs to the person whose account it is.", {}, {"Fediverse", "Bluesky", "Mastodon"}, {}},
 		{"openalex", "OpenAlex", "https://openalex.org/", kCc0, "CC0 1.0", "", {"openalex.org", "api.openalex.org"}, {"OpenAlex"}, {"openalex"}},
@@ -55,7 +55,7 @@ All()
 			{"openlibrary.org", "covers.openlibrary.org"}, {"Open Library"}, {}},
 		{"orcid", "ORCID", "https://orcid.org/", kCc0, "CC0 1.0", "", {"orcid.org", "pub.orcid.org"}, {}, {}},
 		{"osm", "OpenStreetMap", "https://www.openstreetmap.org/", "https://opendatacommons.org/licenses/odbl/1-0/", "ODbL 1.0",
-			"© OpenStreetMap contributors (https://www.openstreetmap.org/copyright). A database made from it has to be shared under the same licence.",
+			"© OpenStreetMap contributors (https://www.openstreetmap.org/copyright). A database made from it has to be shared under the same license.",
 			{"openstreetmap.org", "nominatim.openstreetmap.org"}, {"OpenStreetMap"}, {}},
 		{"ror", "Research Organization Registry (ROR)", "https://ror.org/", kCc0, "CC0 1.0", "", {"ror.org", "api.ror.org"}, {}, {}},
 		{"semanticscholar", "Semantic Scholar", "https://www.semanticscholar.org/", "", "",
@@ -65,10 +65,10 @@ All()
 			"This product uses the TMDB API but is not endorsed or certified by TMDB. Commercial use needs an agreement with TMDB (https://www.themoviedb.org/api-terms-of-use).",
 			{"themoviedb.org", "image.tmdb.org"}, {"The Movie Database", "TMDB"}, {}},
 		{"unpaywall", "Unpaywall", "https://unpaywall.org/", "", "", "See https://unpaywall.org/ for its terms.", {"unpaywall.org", "api.unpaywall.org"}, {}, {"unpaywall"}},
-		{"wikidata", "Wikidata", "https://www.wikidata.org/", kCc0, "CC0 1.0", "The data is free to reuse; pictures are files of Wikimedia Commons with licences of their own.",
+		{"wikidata", "Wikidata", "https://www.wikidata.org/", kCc0, "CC0 1.0", "The data is free to reuse; pictures are files of Wikimedia Commons with licenses of their own.",
 			{"wikidata.org"}, {"Wikidata"}, {}},
 		{"commons", "Wikimedia Commons", "https://commons.wikimedia.org/", "", "",
-			"Each file has its own licence: see the credit and licence of the picture.", {"commons.wikimedia.org", "upload.wikimedia.org"}, {"Wikimedia Commons"}, {}},
+			"Each file has its own license: see the credit and license of the picture.", {"commons.wikimedia.org", "upload.wikimedia.org"}, {"Wikimedia Commons"}, {}},
 	};
 	return sources;
 }

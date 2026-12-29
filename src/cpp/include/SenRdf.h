@@ -569,19 +569,19 @@ ParseNQuad(const std::string& line, Quad* quad, std::string* error = nullptr)
 	if (problem == nullptr) {
 		parsed.predicate = Iri(predicate);
 		if (reader.AtEnd()) {
-			problem = "the statement does not end with a dot";
+			problem = "statement must end with a period";
 		} else if (!reader.Peek('.')) {
 			Term graph;
 			if (!reader.ReadSubject(&graph))
-				problem = "no graph and no end of the statement";
+				problem = "missing graph or end of statement";
 			else
 				parsed.graph = graph;
 		}
 	}
 	if (problem == nullptr && !reader.Accept('.'))
-		problem = "the statement does not end with a dot";
+		problem = "statement must end with a period";
 	if (problem == nullptr && !reader.AtEnd() && !reader.AtComment())
-		problem = "text after the end of the statement";
+		problem = "unexpected text after statement";
 	if (problem != nullptr) {
 		if (error != nullptr)
 			*error = problem;
@@ -829,7 +829,7 @@ public:
 		}
 		Space();
 		if (fAt != fText.size()) {
-			*error = "text after the end of the JSON";
+			*error = "unexpected text after JSON";
 			return false;
 		}
 		return true;
@@ -842,10 +842,10 @@ private:
 	bool Value(Json* value, int depth)
 	{
 		if (depth > 64)
-			return Fail("nested too deep");
+			return Fail("nesting too deep");
 		Space();
 		if (fAt >= fText.size())
-			return Fail("the JSON ends too soon");
+			return Fail("unexpected end of JSON");
 		const char c = fText[fAt];
 		if (c == '{') {
 			fAt++;
@@ -856,10 +856,10 @@ private:
 				Space();
 				std::string key;
 				if (fAt >= fText.size() || fText[fAt] != '"' || !String(&key))
-					return Fail("a key is missing");
+					return Fail("missing key");
 				Space();
 				if (fAt >= fText.size() || fText[fAt] != ':')
-					return Fail("a colon is missing");
+					return Fail("missing colon");
 				fAt++;
 				Json member;
 				if (!Value(&member, depth + 1))
@@ -868,7 +868,7 @@ private:
 				Space();
 				if (fAt < fText.size() && fText[fAt] == ',') { fAt++; continue; }
 				if (fAt < fText.size() && fText[fAt] == '}') { fAt++; return true; }
-				return Fail("a comma or } is missing");
+				return Fail("missing comma or '}'");
 			}
 		}
 		if (c == '[') {
@@ -884,7 +884,7 @@ private:
 				Space();
 				if (fAt < fText.size() && fText[fAt] == ',') { fAt++; continue; }
 				if (fAt < fText.size() && fText[fAt] == ']') { fAt++; return true; }
-				return Fail("a comma or ] is missing");
+				return Fail("missing comma or ']'");
 			}
 		}
 		if (c == '"') {
@@ -905,7 +905,7 @@ private:
 		while (fAt < fText.size() && (isdigit(static_cast<unsigned char>(fText[fAt])) || strchr("+-.eE", fText[fAt]) != nullptr))
 			fAt++;
 		if (fAt == start)
-			return Fail("not a JSON value");
+			return Fail("invalid JSON value");
 		value->type = Json::kNumber;
 		value->text = fText.substr(start, fAt - start);
 		return true;
@@ -952,7 +952,7 @@ private:
 				{
 					int code = Hex4(fAt);
 					if (code < 0)
-						return Fail("a bad \\u escape");
+						return Fail("invalid \\u escape");
 					fAt += 4;
 					if (code >= 0xD800 && code < 0xDC00 && fText.compare(fAt, 2, "\\u") == 0) {
 						const int low = Hex4(fAt + 2);
@@ -965,10 +965,10 @@ private:
 					break;
 				}
 				default:
-					return Fail("a bad escape in a string");
+					return Fail("invalid escape sequence in string");
 			}
 		}
-		return Fail("a string does not end");
+		return Fail("unterminated string");
 	}
 
 	const std::string&	fText;

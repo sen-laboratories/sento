@@ -76,7 +76,7 @@ ShowAbout(int32 firstYear = 2024, const char* holder = "SEN Labs e.U.")
 	if (hasVersion)
 		number = VersionText(version, info.ref);	// 0.1.0-beta.3-5 (the revision of the package is added): the stage and its count are in the version resource, as for the server
 	BString copyright("Copyright " B_UTF8_COPYRIGHT " ");
-	copyright << (int) firstYear << "-2026 " << holder << "\nA plugin of SEN, the Semantic Extensions Native for Haiku (MIT license).";
+	copyright << (int) firstYear << "-2026 " << holder << "\nA plugin for SEN, the Semantic Extensions Native for Haiku (MIT license).";
 
 	AboutDialog* window = new AboutDialog(name.String(), number.String(), hasVersion ? version.long_info : "", copyright.String(),
 		LoadPluginLogo(info.signature), true);
