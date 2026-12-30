@@ -92,8 +92,8 @@ Switching layouts keeps your selection, and everything below works the same in b
 
 ### Saving as SVG
 
-- **Save as SVG...** exports the current view exactly as you see it—same dimensions, zoom level, position, highlighted selection, and visible labels.
-- **Save selection...** *(available when a dot or line is selected)* exports just the selected item along with its direct neighbors, or the two endpoints of a selected line, preserving their layout. Suggested filenames automatically avoid spaces and characters that cause trouble in file paths or URLs.
+- **Save... › Graph as SVG...** exports the current view exactly as you see it—same dimensions, zoom level, position, highlighted selection, and visible labels.
+- **Save... › Selection as SVG...** *(available when a dot or line is selected)* exports just the selected item along with its direct neighbors, or the two endpoints of a selected line, preserving their layout. Suggested filenames automatically avoid spaces and characters that cause trouble in file paths or URLs.
 
 ## Flow
 

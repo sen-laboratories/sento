@@ -24,6 +24,8 @@
  * cancel the choice, they do not quit the application.
  */
 
+#include <AppFileInfo.h>
+#include <Application.h>
 #include <Bitmap.h>
 #include <Button.h>
 #include <ControlLook.h>
@@ -33,6 +35,7 @@
 #include <Message.h>
 #include <Messenger.h>
 #include <OS.h>
+#include <Roster.h>
 #include <ScrollView.h>
 #include <String.h>
 #include <StringView.h>
@@ -44,7 +47,9 @@
 #include <math.h>
 #include <vector>
 
+#include "SenAbout.h"
 #include "SenStripeDialog.h"
+#include "Sensei.h"
 
 namespace sen {
 
@@ -786,6 +791,33 @@ struct ChoiceOptions {
 
 
 /**
+ * A plugin names itself in the choice that it asks for: its logo goes on the stripe (unless there is a picture already), and its name (the one of its version resource, without what stands in
+ * brackets) before @p title ("SEN Robin - Choose a person"). Another program keeps title and picture as they are.
+ */
+inline void
+BrandAsPlugin(BString* title, BBitmap** picture)
+{
+	app_info info;
+	if (be_app == NULL || be_app->GetAppInfo(&info) != B_OK
+		|| BString(info.signature).IFindFirst(sensei::kSignaturePrefix) != 0)
+		return;
+	if (*picture == NULL)
+		*picture = LoadPluginLogo(info.signature);
+
+	BFile file(&info.ref, B_READ_ONLY);
+	BAppFileInfo appInfo(&file);
+	version_info version;
+	if (file.InitCheck() != B_OK || appInfo.GetVersionInfo(&version, B_APP_VERSION_KIND) != B_OK || version.short_info[0] == '\0')
+		return;
+	BString name(version.short_info);
+	const int32 bracket = name.FindFirst(" (");
+	if (bracket > 0)
+		name.Truncate(bracket);
+	title->Prepend(" - ").Prepend(name);
+}
+
+
+/**
  * Shows the candidates, the best first, and waits until the user has chosen or cancelled. With @c multiple several can be chosen (they are merged by the caller: a person that is known on
  * several services, an ORCID and a GitHub account of the same person), and with @c reorderable the user can say in which order (the first wins where they disagree).
  * @return the indices of the chosen candidates in @p candidates, in the order of the rows (the order of the score, or the order that the user made); none if the user cancelled (or the window could not be shown)
@@ -819,8 +851,11 @@ ChooseCandidates(const char* title, const char* prompt, const std::vector<Candid
 			withImages = withImages || !candidate.imageUrl.IsEmpty();
 	}
 
+	BString windowTitle(title);
+	BrandAsPlugin(&windowTitle, &picture);
+
 	std::vector<int32> chosen;
-	ChoiceDialog* dialog = new ChoiceDialog(title, prompt, candidates, order, picture, &chosen, done, withImages, explanation, multiple, reorderable);
+	ChoiceDialog* dialog = new ChoiceDialog(windowTitle.String(), prompt, candidates, order, picture, &chosen, done, withImages, explanation, multiple, reorderable);
 	dialog->ShowCentered();
 
 	// The pictures come after the window: one thread fetches them, the best candidate first, and posts each to the window, which is not held up by it. The window may be gone by then
