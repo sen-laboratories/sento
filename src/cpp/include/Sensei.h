@@ -113,6 +113,10 @@ inline constexpr char kFeatureAttrPrefix[] = "SEN:plugin";
  *  one, none of which has settings) or has it set to false is not listed in the settings window at all. */
 inline constexpr char kHasSettingsAttr[] = "SEN:plugin:hasSettings";
 
+/** The attribute (bool, or a number) of a plugin that says that it works on this computer alone and sends nothing anywhere: `SEN:plugin:localOnly`. A plugin without it counts as one
+ *  that looks things up online, and is held back for restricted and private files (sen::privacy). */
+inline constexpr char kLocalOnlyAttr[] = "SEN:plugin:localOnly";
+
 /** The features; the attribute of a feature is kFeatureAttrPrefix + ":" + feature. */
 namespace feature {
 inline constexpr char kSearch[]   = "search";

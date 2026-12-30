@@ -216,13 +216,17 @@ and calls `fs_remove_attr()` on that descriptor, which is now refused:
 |---|---|
 | `fs_remove_attr()`, file opened `O_RDONLY` | Invalid Argument |
 | `fs_remove_attr()`, file opened `O_RDWR` | ok |
-| `BNode::RemoveAttr()` | ok |
+| `BNode::RemoveAttr()` on a file | ok |
+| `BNode::RemoveAttr()` on a folder | Invalid Argument (a folder cannot be opened for writing) |
 
 **Workaround:** in C++ use `BNode::RemoveAttr()`, or open the file for writing. A shell script has no way to remove an attribute: overwrite it (`addattr`) with a value that its reader takes as
 none. Note that `rmattr` exits with 0 although it failed, so a script does not notice by itself.
 
 `sen-oni/scripts/oni.sh` overwrites since 2026-12-22: an empty checksum (`SEN:onto:sum`) matches no folder, and the file manager reads saved columns only as raw data, so `_trk/columns_le` and
 `_trk/columns` written as an empty string give the default columns (checked in Akita).
+
+**Fixed upstream.** A check of the open mode added on 2026-12-19 (`2c9bb44079`) was taken out of `attr_remove()` and `attr_rename()` again on 2026-12-24 (`17694f2746`, ticket 20611). Checked on hrev60751: `rmattr` removes the attribute.
+On a nightly in between, everything that removes an attribute from a folder fails (the **public** level of a folder, for one); Akita says so instead of dropping the change. A RenkuOS that takes the first change needs the second one, too.
 
 ## 19. Many see-through lines on top of each other leave black patches
 

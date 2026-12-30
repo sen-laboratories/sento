@@ -287,6 +287,17 @@ inline constexpr char kAccessLevels[]     = "SEN:accessLevels";
 inline constexpr char kWithProperties[] = "SEN:withProperties";
 /** bool: also return the configuration of relations */
 inline constexpr char kWithConfigs[]    = "SEN:withConfigs";
+/**
+ * bool, with a request for relations or classifications: whether private things are in the answer. Missing: only while the current context is private (sen::contexts::ShowsPrivate()).
+ * A program that asks for its own work, not to show what it finds, asks with true.
+ */
+inline constexpr char kWithPrivate[]    = "SEN:withPrivate";
+/** bool: the user was asked and said yes: the restricted and private files of this request may be looked up online. It counts for this request alone, and goes to the plugin with it. */
+inline constexpr char kLookupAllowed[]  = "SEN:lookupAllowed";
+/** bool, with a request for relations: never ask the user whether something may be looked up (a menu that is only looked at): what is held back is not looked up then */
+inline constexpr char kNoQuestion[]     = "SEN:noQuestion";
+/** bool, in a reply about relations: something was not looked up online, as the file is restricted or private */
+inline constexpr char kHeldBack[]       = "SEN:heldBack";
 /** bool in kRelationsGet: only the config of the type (and the SEN:ID of the source) is wanted, not the targets: answered at once also for a relation that a plugin works out slowly (the file manager makes the folder first, and asks for the targets after it) */
 inline constexpr char kConfigOnly[]     = "SEN:configOnly";
 inline constexpr char kIncludeTypes[]   = "SEN:includeTypes";

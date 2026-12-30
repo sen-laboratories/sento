@@ -280,8 +280,11 @@ The kinds correspond to other vocabularies: Debian and RPM have Depends/Requires
 `dcterms:accessRights` (`SenAccess.h`, `sen::access`) says who a thing is for: `public` (also when the attribute is missing), `restricted` or `private`; any other value counts as private. It is a privacy setting, not security: Haiku is a single user system.
 
 - A relation can carry a level of its own in its properties; without one it is as open as its ends.
-- What is shown to others filters by level: an export and a movie of Flow have only public things unless more is asked for, a flight in Flow shows public and restricted ones, the graph window leaves private ones out unless chosen.
-- **Nothing else acts on the level**: online lookups, suggestions and links ignore it. A text about privacy (tool tip, description, guide, release notes) claims only what the code enforces.
+- What is shown to others filters by level: an export and a movie of Flow have only public things unless more is asked for.
+- **New files** (`SenPrivacy.h`, `sen::privacy`): the server stamps every file that is made on a watched volume with the level of the current context (private or nothing) and of its folders. What makes a file from others stamps it itself as well (`Stamp(made, {&source})`), at once and with the source's level, which the server cannot know. A level is only raised, never lowered. Folders and the files of relation views are left out.
+- **Online lookups** of restricted and private things happen only by hand, after a question; the answer counts for one request (`kLookupAllowed`). A plugin that sends nothing anywhere declares `SEN:plugin:localOnly` in its resources; **one that declares nothing counts as online**. The server asks before it starts a plugin (`relations/LookupConsent.h`, `server/Enrichment.cpp`), a plugin that is given files directly asks itself (`sensei/common/LookupGate.h`), and Shoji holds the map of a place back. A request that a menu makes sets `kNoQuestion` and reads `kHeldBack` in the reply. A new way to the network needs the same check.
+- **Views** leave private things out unless the current context is private (`sen::contexts::ShowsPrivate()`; a request can ask with `kWithPrivate`): relations, **Open related**, **Associate with**, classification lists, the graph, the flight, and Akita's folder and query windows (**Show private files**). Lists of contexts have all of them. The Deskbar hides nothing: what is browsed on purpose is shown.
+- A text about privacy (tool tip, description, guide, release notes) claims only what the code enforces.
 
 ### 3.8 The RDF exchange
 

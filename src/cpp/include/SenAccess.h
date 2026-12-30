@@ -12,8 +12,9 @@
  *
  * The attribute is on every entity, classification, relation, document and meta type (the schema of sen-oni); its values are terms of the access rights vocabulary of the EU
  * (`http://publications.europa.eu/resource/authority/access-right/`): `public` is PUBLIC, `restricted` is RESTRICTED (left out of exports unless asked for) and `private`
- * is NON_PUBLIC (kept out of the flythrough, and out of the graph and exports unless asked for). Nothing else acts on the level yet: online lookups, suggestions and links ignore it.
- * It is a privacy setting, not security: Haiku is a single user system.
+ * is NON_PUBLIC (private things are left out of views and menus while the current context isn't private, and of exports unless asked for). Restricted and private things are never looked
+ * up online by themselves. What SEN makes takes over the level of what it is made in and from (SenPrivacy.h).
+ * It is a privacy setting, not security: Haiku is a single user system, and other programs see everything.
  *
  * A thing without the attribute is public. A value that is none of the three is read as private (what nobody can place is not given away).
  */

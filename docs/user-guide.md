@@ -205,14 +205,14 @@ Your movie settings are saved automatically for next time.
 
 You can mark how far something in your collection is meant to travel. Items, classifications, and documents can carry an **access level** (the attribute `dcterms:accessRights`, using the terms of the EU access rights vocabulary):
 
-| Level | Intended for | Flow | Graph | Export |
-|---|---|---|---|---|
-| **Public** | Everything you have not marked | Shown | Shown | Included |
-| **Restricted** | Yours, not meant to be passed on | Shown | Shown | Only if you tick **Restricted** |
-| **Private** | Personal matters | Never shown | Only with **Show › Private objects** | Only if you tick **Private** |
+| Level | Intended for | Flow | Graph | Export | Online lookups |
+|---|---|---|---|---|---|
+| **Public** | Everything you have not marked | Shown | Shown | Included | Allowed |
+| **Restricted** | Yours, not meant to be passed on | Shown | Shown | Only if you tick **Restricted** | Only when you ask, after a question |
+| **Private** | Personal matters | Only while a private context is current | Only with **Show › Private objects** | Only if you tick **Private** | Only when you ask, after a question |
 
 > [!NOTE]
-> This is a **privacy setting, not security**. It does not lock or encrypt anything: whoever can use your computer can still open the files. In this version the levels affect Flow, the Graph, and exports only: **plugins still send marked items to online services** (see [Current Limitations](#current-limitations)).
+> This is a **privacy setting, not security**. It does not lock or encrypt anything: whoever can use your computer can still open the files, and programs that are not part of SEN (Terminal among them) see everything.
 
 ### Setting a Level
 
@@ -221,14 +221,31 @@ You can mark how far something in your collection is meant to travel. Items, cla
 3. For folders, tick **Apply recursively** to include everything inside them. Without it, only the folder itself is marked.
 4. Click **Apply**. While a large folder is being worked through, **Cancel** becomes **Stop**.
 
+You can also add the **Access Rights** column to an Akita window and choose the level there; for a folder, Akita asks whether its contents get the level too.
+
 Choosing **Public** removes the mark again. From Terminal, `sen_access <file>...` opens the same window.
 
-The level belongs to the marked item and is **not passed on**. Marking a Context, Label, or Topic as private hides that classification and its links, not the items in it, and a new file in a private folder does not take over the folder's level.
+### New Things Take the Level
+
+While the SEN server is running:
+
+- While a private context is current, **every new file** is marked private, whatever made it: SEN, Akita, another program, a copy, or a download. This includes files that programs write for themselves, such as settings and caches. Folders are not marked.
+- A new file inside a restricted or private folder takes the folder's level.
+- What SEN makes from a restricted or private file (a person, a note, a bookmark) takes over that level.
+
+This only ever raises a level. Moving a file keeps its level, and a copy keeps the level of the original if it is copied with its attributes.
+
+### Private Contexts
+
+Set the level of a context's folder (in `~/config/settings/sen/contexts`) to **Private** to make the context private. While it is the current context, private files are shown, **Open related** and **Associate with** include private items, the Graph turns on **Show › Private objects**, and the flight in Flow shows private items.
 
 ### What a Level Affects
 
-- **Flow** leaves private items and their links out of the flight. A [rendered movie](#rendering-a-movie) shows only the levels you tick, **public** ones by default.
-- **The Graph** leaves private items and their links out unless you turn on **Show › Private objects**.
+- **Akita** hides private files in folder windows, on the Desktop, and in searches. The status line says how many are hidden, and **Window › Show private files** shows them in that window. The menu item turns itself on while a private context is current. Open and Save panels and the Deskbar show everything.
+- **Menus and relations:** private items and their links are left out of **Open related**, **Associate with**, relation folders, and lists of classifications. Lists of contexts always show all contexts.
+- **Online lookups:** SEN does not look up a restricted or private file by itself. If you ask, by choosing **Enrich**, opening the folder of a relation that is looked up online, or clicking the map of a place, SEN asks first. Your answer counts for that request only, and several files get one question. Menus that list the items of a relation do not ask: they say that nothing was looked up. Plugins that work only on your computer, such as reading the contents of a PDF, run as usual.
+- **Flow** leaves private items and their links out of the flight unless a private context is current. A [rendered movie](#rendering-a-movie) shows only the levels you tick, **public** ones by default.
+- **The Graph** leaves private items and their links out unless **Show › Private objects** is on.
 - **[Export](#export-and-import-as-rdf)** includes only the levels you tick. Links to an item that is left out are left out too, as are its file contents, and the summary tells you how many items were left out. Exported items keep their level when imported again.
 
 > [!IMPORTANT]
@@ -236,13 +253,8 @@ The level belongs to the marked item and is **not passed on**. Marking a Context
 
 ### Current Limitations
 
-The levels are not yet honoured everywhere:
-
-- **Online lookups are not blocked.** Plugins do not check the level: enriching a restricted or private file, or opening a relation that is looked up online (such as citations or adaptations), still sends its title, identifiers, or names to online services. Shoji also still loads map tiles for a private place. Do not enrich what must not leave your computer.
-- **Private items are not hidden from suggestions and links.** They still appear in Akita, in searches, under **Open related**, and in Shoji's pickers.
-- **Names inside other items stay.** Leaving an item out of an export does not remove its name elsewhere: a person's name stays in a paper's attributes and in the contents of files.
-
-Closing the first two gaps is planned for the release candidate.
+- **Names inside other items stay.** Leaving an item out of an export or a view does not remove its name elsewhere: a person's name stays in a paper's attributes and in the contents of files.
+- **Levels on new files need the SEN server.** A file made while it is not running gets no level of its own.
 
 ## Export and Import as RDF
 

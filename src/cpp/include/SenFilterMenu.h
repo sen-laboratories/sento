@@ -778,7 +778,10 @@ private:
 
 		if (plain && single && (key == B_DOWN_ARROW || key == B_UP_ARROW)) {
 			if (!IsOpen()) {
-				if (key == B_DOWN_ARROW)
+				// (a field that holds one of the values as a whole: filtering by it would show only that one, so all of them are offered)
+				if (key == B_DOWN_ARROW && _ExactMatch(fText->Text()) >= 0)
+					ShowAll();
+				else if (key == B_DOWN_ARROW)
 					Refresh();
 				else
 					return B_DISPATCH_MESSAGE;
