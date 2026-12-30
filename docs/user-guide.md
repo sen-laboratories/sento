@@ -321,7 +321,7 @@ Shared settings that apply across all plugins:
 
 Below **Plugins**, categories such as **Enrich** and **Identify** list only the plugins that offer their own settings—for example:
 
-- **Paperboy:** Your email address and optional OpenAlex API key (for faster, friendlier API access), which scholarly sources to query, and whether and how to automatically rename enriched paper PDFs.
+- **Paperboy:** Your email address and optional OpenAlex API key (for faster, friendlier API access), which scholarly sources to query, and whether and how to automatically rename enriched paper PDFs. (If the OpenAlex sign-up page says you look like a bot, create the key with another browser or device and paste it here.)
 - **Akari:** Your TMDB API key and preferred language for movie descriptions.
 
 API keys are masked as dots, and if a plugin rejects an invalid setting it explains why. Clicking any category heading automatically selects the first item beneath it.

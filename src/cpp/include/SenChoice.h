@@ -17,6 +17,9 @@
  *     ... one for each answer: title, subtitle, detail, source, score (0 to 1) ...
  *     int32 chosen = sen::ChooseCandidate("Choose a book", "OpenLibrary found these:", candidates);   // the index in `candidates`, -1: the user cancelled
  *
+ * A candidate with a `url` has its second line drawn as a link, which opens it in the application for that kind of address. A row that is cut short shows its full text
+ * in a tool tip, and the window can be widened.
+ *
  * It is made for the thread of a plugin (an application that does its work and quits): the caller waits, the window runs in its own thread. Alt+Q and the close button
  * cancel the choice, they do not quit the application.
  */
@@ -33,6 +36,7 @@
 #include <ScrollView.h>
 #include <String.h>
 #include <StringView.h>
+#include <Url.h>
 
 #include <algorithm>
 #include <atomic>
@@ -53,6 +57,7 @@ struct Candidate {
 	BString	detail;		///< a line more ("ISBN 0201616221 - 352 pages - English")
 	BString	source;		///< where it comes from ("OpenLibrary", "arXiv"): several sources can be mixed in one list
 	float	score;		///< how good it is, from 0 to 1: the list is sorted by it, the best first, and it is shown as a bar; below 0: there is no score (a plain choice)
+	BString	url;		///< the page (or other address) of the candidate: not empty makes the subtitle a link to it
 	BString	imageUrl;	///< a picture of it (a photo of the person, a cover): not empty gives the row room for one; it is loaded after the window is shown (see ImageLoader)
 };
 
@@ -73,6 +78,37 @@ CandidateRowHeight(const BFont* font)
 }
 
 
+/** The text of a tool tip in lines of no more than about @p columns characters (a tool tip does not wrap by itself). */
+inline BString
+WrapToolTip(const BString& text, int32 columns = 90)
+{
+	BString wrapped;
+	int32 column = 0;
+	const char* at = text.String();
+	while (*at != '\0') {
+		const char* end = at;
+		while (*end != '\0' && *end != ' ' && *end != '\n')
+			end++;
+		const int32 length = (int32)(end - at);
+		if (column > 0 && column + 1 + length > columns) {
+			wrapped << "\n";
+			column = 0;
+		} else if (column > 0) {
+			wrapped << " ";
+			column++;
+		}
+		wrapped.Append(at, length);
+		column += length;
+		if (*end == '\n') {
+			wrapped << "\n";
+			column = 0;
+		}
+		at = *end == '\0' ? end : end + 1;
+	}
+	return wrapped;
+}
+
+
 /** A row of the list of candidates: the title in bold, two lines below it, and the source and the score on the right. */
 class CandidateItem : public BListItem {
 public:
@@ -84,7 +120,8 @@ public:
 		fImage(NULL),
 		fCheckable(false),
 		fChecked(false),
-		fImageSpace(false)
+		fImageSpace(false),
+		fTruncated(false)
 	{
 	}
 
@@ -111,6 +148,41 @@ public:
 		const float left = frame.left + be_control_look->DefaultLabelSpacing() * 2;
 		const float top = frame.top + floorf((frame.Height() - side) / 2);
 		return BRect(left, top, left + side - 1, top + side - 1);
+	}
+
+	/** the whole text of the row, for the tool tip; empty while the row shows all of it */
+	BString
+	CutText() const
+	{
+		BString text;
+		if (!fTruncated)
+			return text;
+		const BString* lines[] = {&fCandidate.title, &fCandidate.subtitle, &fCandidate.detail};
+		for (const BString* line : lines) {
+			if (line->IsEmpty())
+				continue;
+			if (!text.IsEmpty())
+				text << "\n";
+			text << WrapToolTip(*line);
+		}
+		return text;
+	}
+
+	/** whether the point is on the link of a row that was drawn at this frame */
+	bool
+	LinkContains(BRect frame, BPoint where) const
+	{
+		if (!fLink.IsValid())
+			return false;
+		return fLink.OffsetByCopy(frame.LeftTop()).Contains(where);
+	}
+
+	void
+	OpenLink() const
+	{
+		// (the address as the service gave it: it is encoded already)
+		BUrl url(fCandidate.url.String(), false);
+		url.OpenWithPreferredApplication();
 	}
 
 	/** the picture of the candidate, taken over (it is drawn in the room that the row has for it) */
@@ -184,13 +256,23 @@ public:
 
 		// the three lines (the source and the bar sit at the right of the first two: the third has the whole width)
 		const BString* lines[] = {&fCandidate.title, &fCandidate.subtitle, &fCandidate.detail};
+		fTruncated = false;
+		fLink = BRect();
 		for (int i = 0; i < 3; i++) {
 			const BFont& font = i == 0 ? bold : plain;
 			BString shown(*lines[i]);
 			font.TruncateString(&shown, B_TRUNCATE_END, (i < 2 ? textRight : frame.right - margin * 2) - textLeft);
+			fTruncated = fTruncated || shown != *lines[i];
+			const bool link = i == 1 && !fCandidate.url.IsEmpty() && !shown.IsEmpty();
 			owner->SetFont(&font);
-			owner->SetHighColor(i == 2 ? dimmed : text);
+			owner->SetHighColor(link ? ui_color(B_LINK_TEXT_COLOR) : i == 2 ? dimmed : text);
 			owner->DrawString(shown.String(), BPoint(textLeft, baseline));
+			if (link) {
+				const float width = font.StringWidth(shown.String());
+				owner->StrokeLine(BPoint(textLeft, baseline + 2), BPoint(textLeft + width, baseline + 2));
+				// (kept relative to the row, which scrolls and moves)
+				fLink = BRect(textLeft, baseline - height.ascent, textLeft + width, baseline + height.descent).OffsetByCopy(-frame.left, -frame.top);
+			}
 			baseline += line;
 		}
 
@@ -226,6 +308,8 @@ private:
 	bool		fCheckable;
 	bool		fChecked;
 	bool		fImageSpace;
+	bool		fTruncated;		///< a line of the row does not fit (as it was drawn last)
+	BRect		fLink;			///< where the link is, from the top left of the row; invalid: there is none
 };
 
 
@@ -256,6 +340,11 @@ public:
 	MouseDown(BPoint where)
 	{
 		const int32 index = IndexOf(where);
+		// (a click on the link opens it and chooses nothing)
+		if (const CandidateItem* item = _LinkAt(where)) {
+			item->OpenLink();
+			return;
+		}
 		if (fMultiple && index >= 0) {
 			BFont font;
 			GetFont(&font);
@@ -295,6 +384,29 @@ public:
 		else if (fDropRow >= 0)
 			_ShowDrop(-1);
 		BListView::MouseMoved(where, transit, dragMessage);
+		if (dragMessage == NULL && transit != B_EXITED_VIEW && _LinkAt(where) != NULL) {
+			BCursor hand(B_CURSOR_ID_FOLLOW_LINK);
+			SetViewCursor(&hand, true);
+		} else
+			SetViewCursor(B_CURSOR_SYSTEM_DEFAULT, true);
+	}
+
+	/** the full text of a row that is cut short */
+	virtual bool
+	GetToolTipAt(BPoint where, BToolTip** _tip)
+	{
+		const CandidateItem* item = dynamic_cast<const CandidateItem*>(ItemAt(IndexOf(where)));
+		const BString text = item != NULL ? item->CutText() : BString();
+		SetToolTip(text.IsEmpty() ? (const char*)NULL : text.String());
+		return BListView::GetToolTipAt(where, _tip);
+	}
+
+	/** a wider list shows more of the lines, a narrower one less: all of it is drawn again */
+	virtual void
+	FrameResized(float width, float height)
+	{
+		BListView::FrameResized(width, height);
+		Invalidate();
 	}
 
 	virtual void
@@ -378,6 +490,15 @@ public:
 	}
 
 private:
+	/** the row whose link is at the point, NULL for none */
+	const CandidateItem*
+	_LinkAt(BPoint where)
+	{
+		const int32 index = IndexOf(where);
+		const CandidateItem* item = index >= 0 ? dynamic_cast<const CandidateItem*>(ItemAt(index)) : NULL;
+		return item != NULL && item->LinkContains(ItemFrame(index), where) ? item : NULL;
+	}
+
 	/** the place that a point is at: before a row, or the end of the list below the last */
 	int32
 	_RowAt(BPoint where)
@@ -445,6 +566,8 @@ public:
 		BStringView* heading = new BStringView("prompt", prompt);
 		BFont bold(be_bold_font);
 		heading->SetFont(&bold);
+		// (a string view is as wide as its text at most, which would keep the window from being widened)
+		heading->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
 
 		fMultiple = multiple;
 		fList = new CandidateList("candidates", multiple, reorderable && multiple, new BMessage(kSelected));
@@ -465,6 +588,7 @@ public:
 			row = std::max(row, be_plain_font->Size() * 6.0f);		// (room for a picture of a size that can be recognized)
 		scroll->SetExplicitMinSize(BSize(be_plain_font->StringWidth("M") * 50, row * 3.5f));
 		scroll->SetExplicitPreferredSize(BSize(be_plain_font->StringWidth("M") * 60, row * 6.5f));
+		scroll->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
 
 		BButton* cancel = new BButton("cancel", "Cancel", new BMessage(B_QUIT_REQUESTED));
 		fOk = new BButton("ok", multiple ? "Use selected" : "Use this one", new BMessage(kChoose));
@@ -472,8 +596,11 @@ public:
 
 		ContentLayout()->AddView(heading);
 		// (what the heading does not say, in plain text under it)
-		if (explanation != NULL && explanation[0] != '\0')
-			ContentLayout()->AddView(new BStringView("explanation", explanation));
+		if (explanation != NULL && explanation[0] != '\0') {
+			BStringView* note = new BStringView("explanation", explanation);
+			note->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+			ContentLayout()->AddView(note);
+		}
 		ContentLayout()->AddView(scroll);
 		BLayoutBuilder::Group<>(ContentLayout()).AddGroup(B_HORIZONTAL).AddGlue().Add(cancel).Add(fOk).End();
 

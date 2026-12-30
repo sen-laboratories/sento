@@ -17,7 +17,7 @@
  *
  *   - StripeDialog: the window. Its content area is a vertical layout that any view can be added to; with `quitApplication` the application that was started to
  *     show the dialog (a plugin) quits when it is closed.
- *   - AboutDialog: a StripeDialog with the name, version, description and copyright, and the OK button.
+ *   - AboutDialog: a StripeDialog with the name, an optional tagline, the version, the description and the copyright, and the OK button.
  *   - LoadDialogImage(): a picture of a file, scaled down to the height that it is shown in (a box filter: pictures of a few hundred pixels shown at 128 are
  *     not drawn with the bilinear filter of the app server, which skips most of their pixels).
  *
@@ -704,9 +704,11 @@ public:
 	 * @param title the title of the window, NULL for "About <name>"; a program that is translated gives it, and the two labels, in the language of the user
 	 * @param versionLabel the word before the version
 	 * @param okLabel the label of the button
+	 * @param tagline one line that says what kind of program it is, between the name and the version; NULL for none
 	 */
 	AboutDialog(const char* name, const char* version, const char* description, const char* copyright, BBitmap* logo,
-			bool quitApplication = false, const char* title = NULL, const char* versionLabel = "Version", const char* okLabel = "OK")
+			bool quitApplication = false, const char* title = NULL, const char* versionLabel = "Version", const char* okLabel = "OK",
+			const char* tagline = NULL)
 		:
 		StripeDialog(AboutTitle(name, title).String(), logo, quitApplication),
 		fButtons(NULL)
@@ -715,6 +717,8 @@ public:
 		text << "\n";
 		int32 nameEnd = text.Length();
 		text << "\n";
+		if (tagline != NULL && tagline[0] != '\0')
+			text << tagline << "\n";
 		if (version != NULL && version[0] != '\0')
 			text << versionLabel << " " << version << "\n";
 		if (description != NULL && description[0] != '\0')
