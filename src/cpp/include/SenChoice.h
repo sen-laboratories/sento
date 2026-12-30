@@ -150,6 +150,41 @@ public:
 		return BRect(left, top, left + side - 1, top + side - 1);
 	}
 
+	/** how wide the column of the source and the score is, at the right of a row */
+	static float
+	SourceWidth(const BFont& plain)
+	{
+		return plain.StringWidth("ResearchGate") + be_control_look->DefaultLabelSpacing();	// (as wide as a long name of a source, which sits above the bar)
+	}
+
+	/** where the texts of a row start, from its left edge: after the check box and the room for a picture */
+	float
+	TextOffset(const BFont& plain, BRect frame) const
+	{
+		const float margin = be_control_look->DefaultLabelSpacing();
+		float offset = margin * 2;
+		if (fCheckable)
+			offset = CheckBoxFrame(frame, plain).right - frame.left + margin * 2;
+		if (!fCandidate.imageUrl.IsEmpty() || fImageSpace)
+			offset += frame.Height() - margin * 2 + margin * 2;
+		return offset;
+	}
+
+	/** how wide the row has to be to show all of its lines in full (see DrawItem()) */
+	float
+	NeededWidth(const BFont& plain) const
+	{
+		BFont bold(plain);
+		bold.SetFace(B_BOLD_FACE);
+		const float margin = be_control_look->DefaultLabelSpacing();
+		const float left = TextOffset(plain, BRect(0, 0, 0, ceilf(CandidateRowHeight(&plain)) - 1));
+		const float beside = SourceWidth(plain) + margin * 3;	// (the first two lines end before the source and the score)
+		float width = bold.StringWidth(fCandidate.title.String()) + beside;
+		width = std::max(width, plain.StringWidth(fCandidate.subtitle.String()) + beside);
+		width = std::max(width, plain.StringWidth(fCandidate.detail.String()) + margin * 2);
+		return ceilf(left + width) + 2;
+	}
+
 	/** the whole text of the row, for the tool tip; empty while the row shows all of it */
 	BString
 	CutText() const
@@ -219,14 +254,14 @@ public:
 		plain.GetHeight(&height);
 		const float line = ceilf(height.ascent + height.descent + height.leading);
 		const float margin = be_control_look->DefaultLabelSpacing();
-		const float barWidth = plain.StringWidth("ResearchGate") + margin;	// (as wide as a long name of a source, which sits above the bar)
+		const float barWidth = SourceWidth(plain);
 		float textLeft = frame.left + margin * 2;
 
 		// the check box of a list that takes several rows
 		if (fCheckable) {
 			BRect box = CheckBoxFrame(frame, plain);
 			be_control_look->DrawCheckBox(owner, box, frame, background, fChecked ? BControlLook::B_ACTIVATED : 0);
-			textLeft = CheckBoxFrame(frame, plain).right + margin * 2;
+			textLeft = box.right + margin * 2;
 		}
 
 		// the picture: a square at the left, there from the start (an empty frame) so that the text does not move when the picture comes
@@ -249,8 +284,8 @@ public:
 				owner->SetHighColor(mix_color(text, background, 40));
 				owner->StrokeRect(box);
 			}
-			textLeft += side + margin * 2;
 		}
+		textLeft = frame.left + TextOffset(plain, frame);
 		const float textRight = frame.right - barWidth - margin * 3;
 		float baseline = frame.top + margin + ceilf(height.ascent);
 
@@ -583,11 +618,6 @@ public:
 		fList->SetSelectionMessage(new BMessage(kSelected));
 
 		BScrollView* scroll = new BScrollView("scroll", fList, 0, false, true, B_FANCY_BORDER);
-		float row = CandidateRowHeight(be_plain_font);
-		if (withImages)
-			row = std::max(row, be_plain_font->Size() * 6.0f);		// (room for a picture of a size that can be recognized)
-		scroll->SetExplicitMinSize(BSize(be_plain_font->StringWidth("M") * 50, row * 3.5f));
-		scroll->SetExplicitPreferredSize(BSize(be_plain_font->StringWidth("M") * 60, row * 6.5f));
 		scroll->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNLIMITED));
 
 		BButton* cancel = new BButton("cancel", "Cancel", new BMessage(B_QUIT_REQUESTED));
@@ -603,6 +633,8 @@ public:
 		}
 		ContentLayout()->AddView(scroll);
 		BLayoutBuilder::Group<>(ContentLayout()).AddGroup(B_HORIZONTAL).AddGlue().Add(cancel).Add(fOk).End();
+
+		_LimitSize(scroll, withImages);
 
 		// the best one is chosen unless the user says otherwise: Return takes it
 		if (fList->CountItems() > 0) {
@@ -685,6 +717,35 @@ private:
 		kChoose = 'CHch',
 		kSelected = 'CHsl'
 	};
+
+	/**
+	 * The window can be made as large as it takes to show every line of every row, in both directions, and no larger. A list with fewer rows than the smallest list
+	 * shows opens with those alone.
+	 */
+	void
+	_LimitSize(BScrollView* scroll, bool withImages)
+	{
+		const float rowHeight = ceilf(CandidateRowHeight(be_plain_font));
+		BFont plain;
+		fList->GetFont(&plain);
+		float listWidth = 0;
+		for (int32 i = 0; i < fList->CountItems(); i++) {
+			if (const CandidateItem* item = dynamic_cast<const CandidateItem*>(fList->ItemAt(i)))
+				listWidth = std::max(listWidth, item->NeededWidth(plain));
+		}
+		float row = rowHeight;
+		if (withImages)
+			row = std::max(row, be_plain_font->Size() * 6.0f);		// (room for a picture of a size that can be recognized)
+
+		const float border = 4;		// (B_FANCY_BORDER, two pixels on each side)
+		const BSize smallest(be_plain_font->StringWidth("M") * 50, std::min(row * 3.5f, rowHeight * fList->CountItems() + border));
+		const BSize full(std::max(listWidth + be_control_look->GetScrollBarWidth(B_VERTICAL) + border, smallest.width), rowHeight * fList->CountItems() + border);
+		scroll->SetExplicitMinSize(smallest);
+		scroll->SetExplicitPreferredSize(BSize(std::min(be_plain_font->StringWidth("M") * 60, full.width), std::min(row * 6.5f, full.height)));
+		// (the window grows by as much as the list can: the stripe, the prompt, the buttons and the insets stay what they are)
+		const BSize window = GetLayout()->MinSize();
+		GetLayout()->SetExplicitMaxSize(BSize(window.width + full.width - smallest.width, window.height + full.height - smallest.height));
+	}
 
 	/** the button is there when something is chosen: a row that is checked, or the one that is selected */
 	void

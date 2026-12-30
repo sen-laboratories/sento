@@ -232,3 +232,10 @@ for each channel. With little coverage `a` is 0: nothing is added, and the pixel
 
 **Workaround:** a pattern that is not solid takes the other blend path, which rounds correctly. Set the high and the low colour to the same colour and draw with `B_MIXED_COLORS`
 (`StrokeBezier(points, B_MIXED_COLORS)`): it looks the same as solid. The circular layout of the SEN graph does that (`sen-core/src/ui/GraphWindow.cpp`).
+
+## 20. WebPositive: double free when a browser window is closed
+
+Seen once on hrev60677. WebPositive ends in the debugger with `double free` in `SettingsMessage::RemoveListener()`, called from `BrowserWindow::~BrowserWindow()`. A save panel had been opened before (its thread was still
+there) and a page had been saved from the window shortly before it was closed. `RemoveListener()` locks the list, so the memory was likely damaged earlier and only found here. No way to repeat it is known yet.
+
+**Workaround:** none needed: SEN only hands WebPositive an address to open, and it starts again as usual.

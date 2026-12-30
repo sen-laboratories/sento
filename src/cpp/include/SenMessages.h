@@ -476,6 +476,12 @@ inline constexpr char kRemote[]        = "SEN:remote";
  */
 inline constexpr char kInverseOnly[]    = "SEN:inverseOnly";
 /**
+ * string: a relation type by which one target of this relation can be another form of another target, as a file is a publication of a work. Such a target is left out of the
+ * list while what it is a form of is in it: the authorship of an author lists a work once, not again for each of its files. The relation itself stays, at both ends. Which of
+ * two targets is the form is told by the source types of the named relation. Schema annotation `folded_by`.
+ */
+inline constexpr char kFoldedBy[]       = "SEN:foldedBy";
+/**
  * bool: the relation is worked out once and then stored (lazily): the first time it is asked for at a file that has no stored set of it, the server asks the application of the
  * relation (as for a dynamic one) and stores the answer at the source; later the stored set is read. Items whose targets are no files yet are kept as pending items and become
  * entities (kMaterialiseAs) when the relation is opened as a folder. The citations of a paper. Schema annotation `lazy`.
