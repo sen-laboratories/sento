@@ -229,7 +229,7 @@ Choosing **Public** removes the mark again. From Terminal, `sen_access <file>...
 
 While the SEN server is running:
 
-- While a private context is current, **every new file** is marked private, whatever made it: SEN, Akita, another program, a copy, or a download. This includes files that programs write for themselves, such as settings and caches. Folders are not marked.
+- While a private context is current, **every new file** is marked private, whatever made it: SEN, Akita, another program, a copy, or a download. This includes files that programs write for themselves, such as settings and caches. Folders and the templates of the **New** menu are not marked.
 - A new file inside a restricted or private folder takes the folder's level.
 - What SEN makes from a restricted or private file (a person, a note, a bookmark) takes over that level.
 

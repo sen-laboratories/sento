@@ -27,6 +27,8 @@
 
 #include <fs_attr.h>
 
+#include <string.h>
+
 #include <initializer_list>
 
 #include "SenAccess.h"
@@ -99,10 +101,21 @@ Raise(BNode& node, access::Level level)
 }
 
 
+/** Whether @p ref is a template of the New menu. What it had, every file made from it would have, so it is given no level. */
+inline bool
+IsTemplate(const entry_ref& ref)
+{
+	BPath path(&ref);
+	return path.InitCheck() == B_OK && strstr(path.Path(), "/Tracker New Templates/") != NULL;
+}
+
+
 /** Gives a file that SEN has just made its level (see LevelForNew()). */
 inline status_t
 Stamp(const entry_ref& made, std::initializer_list<const entry_ref*> sources = {})
 {
+	if (IsTemplate(made))
+		return B_OK;
 	BNode node(&made);
 	const status_t result = node.InitCheck();
 	return result == B_OK ? Raise(node, LevelForNew(made, sources)) : result;
